@@ -57,27 +57,29 @@ export function drawSkipFace(g, x, y, r, team, mood, beard) {
 export function drawShotSlate(g, rd) {
   const r = LAYOUT.slateL;
   slate(g, r);
-  const x = r.x + 12;
-  chalk(g, rd.thrower, x, r.y + 22, 13, '#b9c4bd', 700);
-  chalk(g, rd.callLabel, x, r.y + 46, 21, '#fff6d8', 900);
-  chalk(g, `Called ${rd.calledSpeed.toFixed(2)} m/s · ${rd.calledName}`, x, r.y + 70, 14, '#eef0e6', 700);
+  const x = r.x + 10;
+  chalk(g, rd.thrower, x, r.y + 18, 12, '#b9c4bd', 700);
+  chalk(g, rd.callLabel, x, r.y + 41, 19, '#fff6d8', 900);
+  chalk(g, `Called ${rd.calledSpeed.toFixed(2)} m/s · ${rd.calledName}`, x, r.y + 61, 13, '#eef0e6', 700);
   if (rd.thrownSpeed) {
     const d = rd.thrownSpeed - rd.calledSpeed;
-    chalk(g, `Thrown ${rd.thrownSpeed.toFixed(2)} m/s (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`, x, r.y + 90, 14, Math.abs(d) < 0.03 ? '#9be28a' : '#ffcf7a', 800);
+    chalk(g, `Thrown ${rd.thrownSpeed.toFixed(2)} m/s (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`, x, r.y + 79, 13, Math.abs(d) < 0.03 ? '#9be28a' : '#ffcf7a', 800);
   } else {
-    chalk(g, `Turn ${rd.spin > 0 ? 'clockwise ↻' : 'counter-clockwise ↺'}`, x, r.y + 90, 14, '#eef0e6', 700);
+    chalk(g, `Turn ${rd.spin > 0 ? 'clockwise ↻' : 'counter-clockwise ↺'}`, x, r.y + 79, 13, '#eef0e6', 700);
   }
-  chalk(g, `Stone ${rd.liveSpeed.toFixed(2)} m/s · ${rd.liveRpm.toFixed(1)} rpm ${rd.spin > 0 ? '↻' : '↺'}`, x, r.y + 112, 14, '#cfe6f0', 700);
+  chalk(g, `Stone ${rd.liveSpeed.toFixed(2)} m/s · ${rd.liveRpm.toFixed(1)} rpm ${rd.spin > 0 ? '↻' : '↺'}`, x, r.y + 97, 13, '#cfe6f0', 700);
   if (rd.sweepDelta) {
-    chalk(g, `Swept +${rd.sweepDelta.farther.toFixed(1)} m · ${rd.sweepDelta.straighter.toFixed(2)} m straighter`, x, r.y + 132, 15, '#8fe0ff', 900);
+    chalk(g, `Sweep: +${rd.sweepDelta.farther.toFixed(1)} m farther`, x, r.y + 121, 17, '#8fe0ff', 900);
+    chalk(g, `${rd.sweepDelta.straighter.toFixed(2)} m less curl`, x, r.y + 141, 15, '#8fe0ff', 900);
   } else {
-    chalk(g, 'Brooms ready (hold Space)', x, r.y + 132, 15, '#8fe0ff', 800);
+    chalk(g, 'Brooms ready', x, r.y + 121, 16, '#8fe0ff', 800);
+    chalk(g, 'hold Space to sweep', x, r.y + 141, 13, '#8fe0ff', 700);
   }
   // Broom reserve bar
   g.fillStyle = 'rgba(255,255,255,0.12)';
-  g.fillRect(x, r.y + 138, r.w - 24, 7);
+  g.fillRect(x, r.y + 149, r.w - 20, 6);
   g.fillStyle = rd.sweeping ? '#8fe0ff' : '#5fa8c8';
-  g.fillRect(x, r.y + 138, (r.w - 24) * Math.max(0, rd.stamina), 7);
+  g.fillRect(x, r.y + 149, (r.w - 20) * Math.max(0, rd.stamina), 6);
 }
 
 /** The right slate: the rival skip and the house count. */
@@ -86,13 +88,13 @@ export function drawHouseSlate(g, rd) {
   slate(g, r);
   drawSkipFace(g, r.x + 34, r.y + 36, 22, 1, rd.rivalMood, rd.rivalBeard);
   chalk(g, rd.rivalName, r.x + 66, r.y + 26, 16, '#fff6d8', 900);
-  chalk(g, `${rd.rivalStyle} · ${rd.rivalMotto}`, r.x + 66, r.y + 44, 12, '#b9c4bd', 700);
-  chalk(g, rd.rivalPlan, r.x + 12, r.y + 66, 12, '#ffd25a', 700);
-  chalk(g, 'HOUSE COUNT', r.x + 12, r.y + 86, 12, '#b9c4bd', 800);
-  const list = rd.house.slice(0, 3);
-  if (list.length === 0) chalk(g, 'Empty house: a blank end', r.x + 12, r.y + 106, 15, '#eef0e6', 800);
+  chalk(g, `Rival skip · ${rd.rivalStyle}`, r.x + 66, r.y + 44, 12, '#b9c4bd', 700);
+  chalk(g, rd.rivalPlan, r.x + 10, r.y + 70, 11, '#ffd25a', 700);
+  chalk(g, 'HOUSE COUNT', r.x + 10, r.y + 92, 12, '#b9c4bd', 800);
+  const list = rd.house.slice(0, 4);
+  if (list.length === 0) chalk(g, 'Empty house: a blank end', r.x + 12, r.y + 114, 15, '#eef0e6', 800);
   list.forEach((h, i) => {
-    const y = r.y + 106 + i * 18;
+    const y = r.y + 114 + i * 22;
     const col = TEAM_COLOURS[h.team];
     g.fillStyle = col.main;
     g.beginPath(); g.arc(r.x + 20, y - 5, 7, 0, Math.PI * 2); g.fill();
@@ -104,8 +106,19 @@ export function drawHouseSlate(g, rd) {
 /** One line under the strip: what to press now. */
 export function drawControlHint(g, text, sub) {
   const r = LAYOUT.hint;
-  g.fillStyle = 'rgba(12,10,9,0.75)';
+  g.fillStyle = 'rgba(12,10,9,0.8)';
   g.fillRect(r.x, r.y, r.w, r.h);
-  chalk(g, text, r.x + r.w / 2, r.y + 30, 19, '#fff6d8', 800, 'center');
-  if (sub) chalk(g, sub, r.x + r.w / 2, r.y + 58, 15, '#c9c0aa', 600, 'center');
+  let y = r.y + 24;
+  const wrap = (t, size, colour, weight) => {
+    g.font = `${weight} ${size}px system-ui, sans-serif`;
+    let line = '';
+    for (const word of t.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (g.measureText(next).width > r.w - 20 && line) { chalk(g, line, r.x + 10, y, size, colour, weight); y += size + 5; line = word; }
+      else line = next;
+    }
+    if (line) { chalk(g, line, r.x + 10, y, size, colour, weight); y += size + 9; }
+  };
+  wrap(text, 16, '#fff6d8', 800);
+  if (sub) wrap(sub, 13, '#c9c0aa', 600);
 }

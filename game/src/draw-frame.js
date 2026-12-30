@@ -1,7 +1,7 @@
 // One frame of the game: the quarry, the sheet, the paths and polish, the stones and the people
 // on the ice, the proof overlays, the scoreboard, the slates, the whole-sheet strip and the hint.
 
-import { W, H, LAYOUT, easeCamera, toScreen } from './camera-and-layout.js';
+import { W, H, LAYOUT, easeCamera, toScreen, setHouseCam } from './camera-and-layout.js';
 import { drawQuarry, drawLampLight, drawCraneShadow } from './render-quarry-rink.js';
 import { drawSheet, drawPolish, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
 import { drawSweepers, drawSkip } from './render-sweepers.js';
@@ -73,6 +73,7 @@ function drawMenu(g, ctx) {
 
 /** Draw the whole frame. `dt` eases the camera. */
 export function drawFrame(ctx, g, dt) {
+  setHouseCam(!!g.houseCam);
   easeCamera(g.cam, g.camTarget, Math.min(1, dt * 2.5));
   const cam = g.cam;
   const rd = readout(g);
@@ -93,13 +94,13 @@ export function drawFrame(ctx, g, dt) {
     if (g.predicted) drawCalledLine(ctx, cam, g.predicted, team);
     drawSkip(ctx, cam, team, g.aim, t);
   }
-  if (g.phase === 'running' && g.unswept && g.nowLine && g.sweepDelta) drawSweptAgainstUnswept(ctx, cam, g.unswept, g.nowLine, g.sweepDelta);
+  if (g.phase === 'running' && g.unswept && g.nowLine && g.sweepDelta) drawSweptAgainstUnswept(ctx, cam, g.unswept, g.nowLine, g.sweepDelta, g.match.sheet.stones);
   const showMeasure = g.phase === 'endScore' || g.showMeasure;
   for (const st of stones) {
     if (!st.inPlay) continue;
     drawStone(ctx, cam, st, { number: true });
   }
-  if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true);
+  if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true, stones);
   if (g.thrown && g.thrown.inPlay && g.phase === 'running' && !g.hitsThisShot.length && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.5) {
     drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
   }
@@ -109,15 +110,31 @@ export function drawFrame(ctx, g, dt) {
   if (g.phase === 'slide') drawSlideMeter(g, ctx);
   if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub);
   drawClubScoreboard(ctx, g.match, [TEAM_NAMES[0], `${g.rival.name}'s Gold`], g.phase === 'endScore' ? g.endResult : null);
-  drawWholeSheetStrip(ctx, g.match.sheet, cam);
-  drawShotSlate(ctx, rd);
-  drawHouseSlate(ctx, rd);
-  const [h1, h2] = hintFor(g);
-  drawControlHint(ctx, h1, h2);
+  if (!LAYOUT.houseCam) {
+    const s = LAYOUT.side;
+    ctx.fillStyle = '#231d1a';
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.fillStyle = '#5a3a22';
+    ctx.fillRect(s.x, s.y, 4, s.h);
+    drawShotSlate(ctx, rd);
+    drawHouseSlate(ctx, rd);
+    drawWholeSheetStrip(ctx, g.match.sheet, cam);
+    const [h1, h2] = hintFor(g);
+    drawControlHint(ctx, h1, `${h2} · H: house cam`);
+  } else {
+    ctx.fillStyle = 'rgba(14,11,9,0.8)';
+    ctx.fillRect(W - 250, H - 34, 244, 28);
+    ctx.fillStyle = '#ffd25a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('HOUSE CAM · H for the full view', W - 14, H - 15);
+  }
   if (g.phase === 'menu') drawMenu(g, ctx);
-  // The idea, in one line, along the foot of the frame
-  ctx.fillStyle = '#ffd25a'; ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(`STONECUTTERS' BONSPIEL · ${IDEA_LINE}`, W / 2, H - 6);
+  // The idea, in one line, on the bottom ledge
+  if (!LAYOUT.houseCam) {
+    ctx.fillStyle = 'rgba(14,11,9,0.75)';
+    ctx.fillRect(10, H - 30, 690, 24);
+    ctx.fillStyle = '#ffd25a'; ctx.font = '800 15px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(`STONECUTTERS' BONSPIEL · ${IDEA_LINE}`, 18, H - 12);
+  }
 }
 
 export { TEAM_COLOURS, weightName };

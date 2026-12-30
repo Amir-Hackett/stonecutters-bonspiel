@@ -79,9 +79,54 @@ export function drawPolish(g, cam, map) {
       const p = map.polish[r * map.cols + c];
       if (p < 0.04) continue;
       const [sx, sy] = toScreen(cam, map.x0 + (c + 0.5) * map.cell, -SHEET.halfWidth + (r + 0.5) * map.cell);
-      g.fillStyle = `rgba(120,210,255,${0.08 + p * 0.22})`;
-      g.beginPath(); g.ellipse(sx, sy, map.cell * s * 0.9, map.cell * s * 0.75, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = `rgba(70,175,240,${0.10 + p * 0.30})`;
+      g.beginPath(); g.ellipse(sx, sy, map.cell * s * 0.95, map.cell * s * 0.8, 0, 0, Math.PI * 2); g.fill();
+      // Gloss: a bright streak along the polished lane, where the lamps catch it
+      if (p > 0.6 && (c + r) % 3 === 0) {
+        g.fillStyle = `rgba(255,255,255,${0.15 + p * 0.3})`;
+        g.fillRect(sx - map.cell * s * 0.7, sy - map.cell * s * 0.08, map.cell * s * 1.4, map.cell * s * 0.16);
+      }
     }
+  }
+  g.restore();
+}
+
+/**
+ * One piece of the brush trail behind the brooms: a bright scrubbed track 0.5 m wide, scuffed frost
+ * thrown out at its edges, and the brooms' stroke marks across it.
+ */
+function drawBrushTrailSegment(g, cam, a, b, i) {
+  const s = cam.scale;
+  const [ax, ay] = toScreen(cam, a.x, a.y);
+  const [bx, by] = toScreen(cam, b.x, b.y);
+  const dx = bx - ax; const dy = by - ay; const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len; const ny = dx / len;
+  g.save();
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(190,235,255,0.55)';
+  g.lineWidth = 0.62 * s;
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.97)';
+  g.lineWidth = 0.42 * s;
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  // Scuffed frost at both edges: short flicks of snow kicked out by the brooms
+  g.strokeStyle = 'rgba(255,255,255,0.9)';
+  g.lineWidth = Math.max(1.5, 0.025 * s);
+  for (let k = 0; k < 6; k++) {
+    const t = ((i * 7 + k * 13) % 17) / 17;
+    const side = k % 2 ? 1 : -1;
+    const px = ax + dx * t + nx * side * 0.22 * s;
+    const py = ay + dy * t + ny * side * 0.22 * s;
+    const reach = (0.05 + ((i * 3 + k * 5) % 7) * 0.016) * s;
+    g.beginPath(); g.moveTo(px, py); g.lineTo(px + nx * side * reach + dx / len * reach * 0.6, py + ny * side * reach + dy / len * reach * 0.6); g.stroke();
+  }
+  // Stroke marks across the track
+  g.strokeStyle = 'rgba(70,150,210,0.45)';
+  g.lineWidth = Math.max(1, 0.012 * s);
+  for (let k = 0; k < 3; k++) {
+    const t = (k + 0.5) / 3;
+    const px = ax + dx * t; const py = ay + dy * t;
+    g.beginPath(); g.moveTo(px - nx * 0.18 * s - dx / len * 3, py - ny * 0.18 * s - dy / len * 3); g.lineTo(px + nx * 0.18 * s + dx / len * 3, py + ny * 0.18 * s + dy / len * 3); g.stroke();
   }
   g.restore();
 }
@@ -107,14 +152,7 @@ export function drawPaths(g, cam, stones, focusId, struckIds = []) {
       const [ax, ay] = toScreen(cam, a.x, a.y);
       const [bx, by] = toScreen(cam, b.x, b.y);
       if (b.swept && focus && Math.hypot(bx - ax, by - ay) > 1) {
-        // The brush trail: a wide frosted streak with broom scratches across it
-        g.strokeStyle = 'rgba(255,255,255,0.92)';
-        g.lineWidth = Math.max(6, 0.36 * cam.scale);
-        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-        g.strokeStyle = 'rgba(60,140,200,0.6)';
-        g.lineWidth = 1.5;
-        const w = 0.17 * cam.scale;
-        g.beginPath(); g.moveTo(bx - 4, by - w); g.lineTo(bx + 4, by + w); g.moveTo(bx - 9, by - w); g.lineTo(bx - 1, by + w); g.stroke();
+        drawBrushTrailSegment(g, cam, a, b, i);
       }
       g.strokeStyle = focus ? col.main : col.dark;
       g.globalAlpha = focus ? 0.95 : 0.2;
@@ -130,14 +168,27 @@ export function drawStone(g, cam, st, opts = {}) {
   const [x, y] = toScreen(cam, st.x, st.y);
   const r = STONE_RADIUS * cam.scale;
   const col = TEAM_COLOURS[st.team];
-  g.fillStyle = 'rgba(10,20,30,0.35)';
-  g.beginPath(); g.ellipse(x + r * 0.18, y + r * 0.22, r * 1.02, r * 0.98, 0, 0, Math.PI * 2); g.fill();
+  // Long dusk shadow, falling away from the lamps on the top ledge
+  g.fillStyle = 'rgba(10,20,40,0.32)';
+  g.beginPath(); g.ellipse(x + r * 0.25, y + r * 0.75, r * 1.0, r * 1.35, -0.2, 0, Math.PI * 2); g.fill();
   const body = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-  body.addColorStop(0, '#bdb8b4');
-  body.addColorStop(0.7, '#7b7672');
+  body.addColorStop(0, '#c9c3bd');
+  body.addColorStop(0.7, '#827b75');
   body.addColorStop(1, '#4a4644');
   g.fillStyle = body;
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  // Granite grain: feldspar, quartz and dark mica, fixed to the stone so they turn with it
+  if (r > 8) {
+    let h = 0;
+    for (const ch of String(st.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    for (let k = 0; k < 26; k++) {
+      h = (h * 1103515245 + 12345) >>> 0;
+      const a = (h % 6283) / 1000 + (st.angle || 0);
+      const d = r * (0.68 + ((h >>> 12) % 300) / 1000);
+      g.fillStyle = k % 3 === 0 ? 'rgba(30,26,26,0.6)' : k % 3 === 1 ? 'rgba(200,150,140,0.55)' : 'rgba(250,250,245,0.6)';
+      g.fillRect(x + Math.cos(a) * d - 1, y + Math.sin(a) * d - 1, Math.max(1.5, r * 0.07), Math.max(1.5, r * 0.07));
+    }
+  }
   g.strokeStyle = '#2d2a29'; g.lineWidth = Math.max(1, r * 0.08);
   g.stroke();
   // Coloured cap

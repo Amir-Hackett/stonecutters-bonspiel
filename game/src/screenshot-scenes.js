@@ -47,10 +47,11 @@ export function sceneFromUrl(params) {
       playOneStone(g);
       if (g.phase === 'endScore') finishEnd(g);
     }
-    // The thrower leaves it light; the brooms carry it to the call.
-    throwStone(g, PLAYER, { ...g.calledShot, speed: g.calledShot.speed - 0.075 });
-    while (g.phase === 'running' && g.thrown.x < 29.6) runSteps(g, 1, false);
-    g.camTarget = { cx: 31.7, scale: 88 };
+    // The thrower leaves it light; the brooms go on at the far hog line and carry it to the call.
+    throwStone(g, PLAYER, { ...g.calledShot, speed: g.calledShot.speed - Number(params.get('light') || 0.1) });
+    g.autoplay = false;
+    while (g.phase === 'running' && g.thrown.x < Number(params.get('at') || 33.2)) runSteps(g, 1, g.thrown.x > Number(params.get('from') || 26));
+    g.camTarget = { cx: 34.2, scale: 112 };
   } else if (shot === 'takeout') {
     playToEnd(g, 2);
     // Find a Red take-out on the Gold stone that is shot: the hit that changes the count.
@@ -76,8 +77,9 @@ export function sceneFromUrl(params) {
     const t0 = g.match.sheet.time;
     while (g.phase === 'running' && g.match.sheet.time - t0 < 0.45) runSteps(g, 1, false);
     const h = g.hitsThisShot[0] || { x: SHEET.teeX, y: 0 };
-    g.camTarget = { cx: Math.min(SHEET.teeX + 1.2, h.x + 1.0), scale: 112, cy: Math.max(-0.4, Math.min(0.4, h.y * 0.5)) };
-    g.hitFlash = g.hitFlash.map((f) => ({ ...f, age: 0.15 }));
+    g.houseCam = true;
+    g.camTarget = { cx: (h.x + SHEET.teeX) / 2 + 0.2, scale: 168, cy: Math.max(-0.3, Math.min(0.3, h.y * 0.5)) };
+    g.hitFlash = g.hitFlash.slice(0, 1).map((f) => ({ ...f, age: 0.12 }));
     // Where the stones will lie: run a copy to rest to name the shot stone after the hit.
     const rest = copySheet(g.match.sheet);
     rest.moving = true;
@@ -94,6 +96,8 @@ export function sceneFromUrl(params) {
   } else if (shot === 'end') {
     playToEnd(g, 3);
     while (g.phase !== 'endScore') playOneStone(g);
+    g.houseCam = true;
+    g.camTarget = { cx: SHEET.teeX + 0.1, scale: 168, cy: 0 };
   }
   Object.assign(g.cam, { cx: g.camTarget.cx, cy: g.camTarget.cy || 0, scale: g.camTarget.scale });
   g.frozen = true;

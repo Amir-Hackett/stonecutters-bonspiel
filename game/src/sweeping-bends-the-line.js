@@ -1,7 +1,7 @@
 // Sweeping, and the ice that remembers it.
 //
 // While the brooms work in front of a stone the ice under it is warmed: friction drops to 86% and
-// the curl to 60%, so a swept stone runs farther and straighter. Every stroke also polishes the
+// the curl to 50%, so a swept stone runs farther and straighter. Every stroke also polishes the
 // pebble in a grid of 20 cm cells; polish stays for the rest of the end, so any later stone that
 // crosses a polished lane runs a little faster and straighter there too (at full polish, friction
 // 94% and curl 78%). The ice is re-pebbled, polish wiped, between ends.
@@ -10,7 +10,7 @@ import { SHEET } from './sheet-geometry.js';
 
 export const SWEEP = {
   friction: 0.86,
-  curl: 0.60,
+  curl: 0.50,
   polishFriction: 0.06,   // friction lost at full polish
   polishCurl: 0.22,       // curl lost at full polish
   polishPerSecond: 0.9,   // how fast a cell polishes under the brooms

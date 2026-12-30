@@ -5,7 +5,7 @@
 //   C ....................... take the skip's call again
 //   Hold left button ........ slide out of the hack; let go when the marker crosses the called weight
 //   Hold Space .............. sweep your stone (the broom reserve runs down)
-//   Hold F .................. fast-forward the stone   ·   M mute
+//   Hold F .................. fast-forward the stone   ·   M mute   ·   H house cam (full-frame replay view)
 // Every press is passed to the game as a small action, so a play-through can be driven by real events.
 
 import { toSheet, LAYOUT } from './camera-and-layout.js';
@@ -44,6 +44,7 @@ export function attachDeliveryControls(canvas, game) {
     else if (k === 'c') game.action({ type: 'skipCall' });
     else if (k === 'f') game.action({ type: 'fast', on: true });
     else if (k === 'm') game.action({ type: 'mute' });
+    else if (k === 'h') game.action({ type: 'houseCam' });
     else if (k === 'enter') game.action({ type: 'continue' });
     else if (k >= '1' && k <= '4') game.action({ type: 'menuPick', value: Number(k) });
   });

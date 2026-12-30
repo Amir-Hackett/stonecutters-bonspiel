@@ -27,6 +27,36 @@ function tag(g, x, y, text, bg, fg = '#111', size = 15) {
   return w;
 }
 
+function rectHitsCircle(rx, ry, rw, rh, cx, cy, r) {
+  const nx = Math.max(rx, Math.min(cx, rx + rw));
+  const ny = Math.max(ry, Math.min(cy, ry + rh));
+  return Math.hypot(nx - cx, ny - cy) < r;
+}
+
+/**
+ * A place for a label of w x h px near (x, y) that covers no stone (and, if asked, not the house).
+ * Returns the label's left and baseline.
+ */
+export function freeLabelSpot(g, cam, stones, x, y, w, h, avoidHouse, placed = []) {
+  const r = STONE_RADIUS * cam.scale + 6;
+  const [hx, hy] = toScreen(cam, SHEET.teeX, 0);
+  const hr = 1.829 * cam.scale + 4;
+  const v = LAYOUT.view;
+  const tries = [[16, 34], [16, -18], [-w - 16, 34], [-w - 16, -18], [-w / 2, 56], [-w / 2, -40], [24, 80], [-w - 24, 80], [24, -64], [-w - 24, -64]];
+  for (const [dx, dy] of tries) {
+    const lx = x + dx; const ly = y + dy;
+    const top = ly - h + 2;
+    if (lx < v.x + 4 || lx + w > v.x + v.w - 4 || top < v.y + 4 || ly + 8 > v.y + v.h) continue;
+    if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, r); })) continue;
+    if (avoidHouse && rectHitsCircle(lx, top, w, h + 8, hx, hy, hr)) continue;
+    if (placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 12 > p.y)) continue;
+    placed.push({ x: lx, y: top, w, h: h + 8 });
+    return [lx, ly];
+  }
+  placed.push({ x: x + tries[0][0], y: y + tries[0][1] - h, w, h: h + 8 });
+  return [x + tries[0][0], y + tries[0][1]];
+}
+
 /** Before release: the called line from the hack to where the stone should stop. */
 export function drawCalledLine(g, cam, predicted, team) {
   polyline(g, cam, predicted.path, 'rgba(255,255,255,0.85)', 2.5, [10, 7]);
@@ -39,7 +69,7 @@ export function drawCalledLine(g, cam, predicted, team) {
  * While the stone runs: the unswept line (where it would have gone with no brooms) dashed, the
  * line it is on now solid, and a tag with the sweep's effect in metres.
  */
-export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta) {
+export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta, stones = []) {
   polyline(g, cam, unswept.path, 'rgba(40,40,60,0.75)', 2.5, [8, 7]);
   polyline(g, cam, nowLine.path, 'rgba(0,150,230,0.95)', 3.5);
   const [ux, uy] = toScreen(cam, unswept.x, unswept.y);
@@ -50,19 +80,22 @@ export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta) {
   g.beginPath(); g.arc(nx, ny, 7, 0, Math.PI * 2); g.fill();
   if (delta && delta.farther > 0.05) {
     const top = toScreen(cam, 0, -SHEET.halfWidth)[1];
-    const text = `SWEPT LINE: +${delta.farther.toFixed(1)} m farther · ${delta.straighter.toFixed(2)} m straighter than unswept`;
-    g.font = '800 17px system-ui, sans-serif';
+    const text = `SWEPT LINE: +${delta.farther.toFixed(1)} m farther · ${delta.straighter.toFixed(2)} m less curl`;
+    g.font = '800 18px system-ui, sans-serif';
     const w = g.measureText(text).width + 14;
-    tag(g, Math.max(10, Math.min(LAYOUT.view.w - w - 10, Math.min(ux, nx) - w * 0.6)), top + 30, text, '#0096e6', '#fff', 17);
-    const below = uy >= ny ? 1 : -1;
-    tag(g, ux - 150, uy + (below > 0 ? 34 : -22), 'unswept line stops here', 'rgba(40,40,60,0.9)', '#fff', 13);
+    const [tx, ty] = freeLabelSpot(g, cam, stones, Math.min(ux, nx) - w * 0.6, top + 16, w, 18, true);
+    tag(g, tx, ty, text, '#0096e6', '#fff', 18);
+    g.font = '800 14px system-ui, sans-serif';
+    const w2 = g.measureText('unswept line stops here').width + 14;
+    const [lx, ly] = freeLabelSpot(g, cam, stones, ux, uy, w2, 14, false);
+    tag(g, lx, ly, 'unswept line stops here', 'rgba(40,40,60,0.9)', '#fff', 14);
   }
 }
 
 /** A contact flash where two stones met. */
 export function drawContactFlash(g, cam, hit, age) {
   const [x, y] = toScreen(cam, hit.x, hit.y);
-  const r = (0.2 + age * 1.8) * cam.scale;
+  const r = (0.1 + age * 0.9) * cam.scale;
   g.strokeStyle = `rgba(255,240,180,${Math.max(0, 1 - age * 1.6)})`;
   g.lineWidth = 4;
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
@@ -73,8 +106,9 @@ export function drawContactFlash(g, cam, hit, age) {
 }
 
 /** Each stone in the house: a measuring line to the button and its distance; counting stones ringed. */
-export function drawHouseMeasure(g, cam, measured, countingIds, labelAll) {
+export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allStones = []) {
   const [bx, by] = toScreen(cam, SHEET.teeX, 0);
+  const placed = [{ x: LAYOUT.view.x, y: LAYOUT.view.y, w: 480, h: 80 }]; // keep clear of the banner
   measured.forEach((m, i) => {
     const [x, y] = toScreen(cam, m.stone.x, m.stone.y);
     const counts = countingIds.includes(m.stone.id);
@@ -88,11 +122,18 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll) {
       g.beginPath(); g.arc(x, y, STONE_RADIUS * cam.scale + 6, 0, Math.PI * 2); g.stroke();
     }
     if (labelAll || counts) {
-      const dx = x - bx; const dy = y - by; const len = Math.hypot(dx, dy) || 1;
-      const off = STONE_RADIUS * cam.scale + 14;
-      const lx = x + (dx / len) * off - (dx < 0 ? 64 : 0);
-      const ly = y + (dy / len) * off + 6;
-      tag(g, lx, ly, `${counts ? `#${i + 1} ` : ''}${m.distance.toFixed(2)} m`, counts ? TEAM_COLOURS[m.team].main : 'rgba(255,255,255,0.85)', '#111', 14);
+      // The label stands outside the twelve-foot on a leader line, clear of every stone.
+      let dx = x - bx; let dy = y - by; let len = Math.hypot(dx, dy);
+      if (len < 1) { dx = 1; dy = 0; len = 1; }
+      const out = (1.829 + 0.35) * cam.scale;
+      const text = `${counts ? `COUNTS #${i + 1} · ` : ''}${m.distance.toFixed(2)} m`;
+      g.font = '800 17px system-ui, sans-serif';
+      const w = g.measureText(text).width + 14;
+      const ax = bx + (dx / len) * out; const ay = by + (dy / len) * out;
+      const [lx, ly] = freeLabelSpot(g, cam, allStones, ax - (dx < 0 ? w : 0), ay + 6, w, 17, true, placed);
+      g.strokeStyle = counts ? TEAM_COLOURS[m.team].main : 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + (dx / len) * (STONE_RADIUS * cam.scale + 6), y + (dy / len) * (STONE_RADIUS * cam.scale + 6)); g.lineTo(lx + w / 2, ly - 6); g.stroke();
+      tag(g, lx, ly, text, counts ? TEAM_COLOURS[m.team].main : 'rgba(255,255,255,0.9)', '#111', 17);
     }
   });
 }

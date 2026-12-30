@@ -20,8 +20,9 @@ export const PLAYER_SKIP = { name: 'Your skip', style: 'Balanced', hitBonus: 0, 
 const SLIDE_SECONDS = 1.1;   // the delivery marker crosses the whole bar in this time
 const SLIDE_SPAN = 0.5;      // the bar spans the called weight ± 0.25 m/s
 const TIME_SCALE = 2.2;      // the stone runs 2.2x real time; F runs it faster
-export const VIEW_SCALE = 88; // px per metre while aiming and running
-export const VIEW_CX = 31.7;  // the camera's rest point: far hog line to back line in view
+export const VIEW_SCALE = 112; // px per metre while aiming and running
+export const VIEW_CX = 34.2;   // the camera's rest point: far hog line to back line in view
+export const HOUSE_SCALE = 150; // px per metre when the camera settles on the house
 
 /** A new game. opts = { ends, rival (0..2), seed, playerHammer }. */
 export function createGame(opts) {
@@ -125,11 +126,27 @@ function curlOffset(shot, p) {
   return -(p.x - SHEET.releaseX) * Math.sin(shot.angle) + p.y * Math.cos(shot.angle);
 }
 
+/** The point where a path first reaches x, interpolated; null if it never does. */
+export function pointAtX(path, x) {
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]; const b = path[i];
+    if (a.x <= x && b.x >= x && b.x > a.x) {
+      const t = (x - a.x) / (b.x - a.x);
+      return { x, y: a.y + (b.y - a.y) * t };
+    }
+  }
+  return null;
+}
+
 function refreshSweepDelta(g) {
   if (!g.thrown || g.hitsThisShot.length) return;
   g.nowLine = restingPointFrom(g.match.sheet.polish, g.thrown);
   const farther = g.nowLine.x - g.unswept.x;
-  const straighter = Math.abs(curlOffset(g.thrownShot, g.unswept)) - Math.abs(curlOffset(g.thrownShot, g.nowLine));
+  // Less curl, measured at the same spot on the ice: where the unswept stone would have stopped,
+  // how much nearer the line of the throw the swept stone runs.
+  const sweptPath = g.thrown.trail.concat(g.nowLine.path);
+  const there = pointAtX(sweptPath, g.unswept.x) || g.nowLine;
+  const straighter = Math.abs(curlOffset(g.thrownShot, g.unswept)) - Math.abs(curlOffset(g.thrownShot, there));
   if (g.sweptStones > 0 || farther > 0.05) g.sweepDelta = { farther: Math.max(0, farther), straighter: Math.max(0, straighter) };
 }
 
@@ -190,7 +207,7 @@ export function nextStone(g) {
     g.endResult = scoreTheEnd(m.sheet.stones);
     g.phase = 'endScore';
     g.timer = 0;
-    g.camTarget = { cx: SHEET.teeX + 0.2, scale: 104 };
+    g.camTarget = { cx: SHEET.teeX + 0.2, scale: HOUSE_SCALE };
     const r = g.endResult;
     g.banner = r.blank
       ? { text: 'BLANK END', colour: '#efe6cf', sub: `No stone in the house: the hammer stays`, t: 0 }
@@ -222,6 +239,7 @@ export function gameAction(g, a) {
   if (a.type === 'mute') { g.events.push({ type: 'mute' }); return; }
   if (a.type === 'fast') { g.fast = a.on; return; }
   if (a.type === 'sweep') { g.sweepHeld = a.on; return; }
+  if (a.type === 'houseCam') { g.houseCam = !g.houseCam; return; }
   if (g.phase === 'menu') {
     if (a.type === 'menuPick') {
       if (a.value <= 3) g.opts.rival = a.value - 1;
@@ -286,7 +304,7 @@ export function updateGame(g, dt, releaseNow) {
     runSteps(g, n, g.sweepHeld);
     if (g.thrown && g.phase === 'running') {
       const tx = g.thrown.x;
-      g.camTarget = { cx: Math.max(12, Math.min(VIEW_CX, tx + 6.2)), scale: VIEW_SCALE };
+      g.camTarget = { cx: Math.max(10, Math.min(VIEW_CX, tx + 3.6)), scale: VIEW_SCALE };
     }
   } else if (g.phase === 'settled') {
     g.timer += dt;

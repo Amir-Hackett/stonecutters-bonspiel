@@ -43,28 +43,29 @@ export function drawClubScoreboard(g, m, names, pending = null) {
   g.fillStyle = '#f3e7c8';
   g.textBaseline = 'middle';
   g.textAlign = 'left';
-  g.font = '800 15px system-ui, sans-serif';
-  g.fillText(m.over ? 'FINAL' : m.extraEnds && m.end > m.ends ? 'EXTRA END' : 'END', 26, 30);
-  g.font = '900 52px system-ui, sans-serif';
-  g.fillText(`${Math.min(m.end, m.ends + m.extraEnds)}`, 24, 74);
-  g.font = '700 18px system-ui, sans-serif';
-  g.fillText(`of ${m.ends}`, 62 + (m.end > 9 ? 26 : 0), 84);
+  g.font = '800 14px system-ui, sans-serif';
+  g.fillText(m.over ? 'FINAL' : m.extraEnds && m.end > m.ends ? 'EXTRA END' : 'END', 26, 22);
+  g.font = '900 44px system-ui, sans-serif';
+  g.fillText(`${Math.min(m.end, m.ends + m.extraEnds)}`, 24, 54);
+  g.font = '700 17px system-ui, sans-serif';
+  g.fillText(`of ${m.ends}`, 58 + (m.end > 9 ? 24 : 0), 62);
   // Middle: the club board
   const cols = 10;
-  const cx = 190;
-  const cw = 46;
-  const rowY = [16, 46, 76];
+  const cx = 140;
+  const cw = 40;
+  const ch = 22;
+  const rowY = [8, 30, 52];
   g.fillStyle = '#1a1410';
-  g.fillRect(cx - 8, 12, cols * cw + 16 + 66, 92);
+  g.fillRect(cx - 8, 6, cols * cw + 16 + 66, 70);
   for (let i = 0; i < cols; i++) {
     g.fillStyle = '#efe6cf';
-    g.font = '800 20px system-ui, sans-serif';
+    g.font = '800 18px system-ui, sans-serif';
     g.textAlign = 'center';
-    g.fillText(String(i + 1), cx + i * cw + cw / 2, rowY[1] + 13);
+    g.fillText(String(i + 1), cx + i * cw + cw / 2, rowY[1] + 11);
   }
   g.fillStyle = '#9a8f78';
   g.font = '700 11px system-ui, sans-serif';
-  g.fillText('BLANK', cx + cols * cw + 33, rowY[1] + 13);
+  g.fillText('BLANK', cx + cols * cw + 33, rowY[1] + 11);
   const running = [0, 0];
   const blanks = [];
   for (const e of m.endScores) {
@@ -74,54 +75,56 @@ export function drawClubScoreboard(g, m, names, pending = null) {
     const x = cx + col * cw + 4;
     const y = e.team === 0 ? rowY[0] : rowY[2];
     g.fillStyle = TEAM_COLOURS[e.team].main;
-    g.fillRect(x, y, cw - 8, 26);
+    g.fillRect(x, y, cw - 8, ch);
     g.fillStyle = '#111';
-    g.font = '900 18px system-ui, sans-serif';
-    g.fillText(String(e.end), x + (cw - 8) / 2, y + 14);
+    g.font = '900 16px system-ui, sans-serif';
+    g.fillText(String(e.end), x + (cw - 8) / 2, y + 12);
   }
   if (pending && !pending.blank) {
     // The end just scored, its card going up: outlined and marked with the points.
     const col = Math.min(cols, running[pending.team] + pending.points) - 1;
     const x = cx + col * cw + 4;
     const y = pending.team === 0 ? rowY[0] : rowY[2];
-    g.fillStyle = TEAM_COLOURS[pending.team].light;
-    g.fillRect(x - 3, y - 3, cw - 2, 32);
+    g.fillStyle = '#ffffff';
+    g.fillRect(x - 3, y - 3, cw - 2, ch + 6);
     g.fillStyle = TEAM_COLOURS[pending.team].main;
-    g.fillRect(x, y, cw - 8, 26);
+    g.fillRect(x, y, cw - 8, ch);
     g.fillStyle = '#111';
-    g.font = '900 18px system-ui, sans-serif';
-    g.fillText(String(m.end), x + (cw - 8) / 2, y + 14);
-    g.fillStyle = TEAM_COLOURS[pending.team].light;
-    g.font = '900 15px system-ui, sans-serif';
-    g.fillText(`+${pending.points}`, x + (cw - 8) / 2, pending.team === 0 ? y + 44 : y - 14);
+    g.font = '900 16px system-ui, sans-serif';
+    g.fillText(String(m.end), x + (cw - 8) / 2, y + 12);
   }
   blanks.forEach((end, i) => {
     g.fillStyle = '#d9d2c0';
-    g.fillRect(cx + cols * cw + 14 + (i % 2) * 20, rowY[0] + 2 + Math.floor(i / 2) * 58, 18, 24);
+    g.fillRect(cx + cols * cw + 14 + (i % 2) * 20, rowY[0] + Math.floor(i / 2) * 44, 18, 20);
     g.fillStyle = '#111'; g.font = '800 13px system-ui, sans-serif';
-    g.fillText(String(end), cx + cols * cw + 23 + (i % 2) * 20, rowY[0] + 15 + Math.floor(i / 2) * 58);
+    g.fillText(String(end), cx + cols * cw + 23 + (i % 2) * 20, rowY[0] + 11 + Math.floor(i / 2) * 44);
   });
   // Right: the totals, hammer marked
-  const tx = 790;
+  const tx = 690;
   for (const team of [0, 1]) {
-    const y = team === 0 ? 36 : 82;
+    const y = team === 0 ? 24 : 58;
     const col = TEAM_COLOURS[team];
     g.fillStyle = col.main;
-    g.beginPath(); g.arc(tx + 14, y, 12, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(tx + 12, y, 11, 0, Math.PI * 2); g.fill();
     g.textAlign = 'left';
     g.fillStyle = '#f3e7c8';
-    g.font = '800 22px system-ui, sans-serif';
-    g.fillText(names[team], tx + 34, y);
+    g.font = '800 20px system-ui, sans-serif';
+    g.fillText(names[team], tx + 30, y);
     g.textAlign = 'right';
-    g.font = '900 40px system-ui, sans-serif';
+    g.font = '900 34px system-ui, sans-serif';
     g.fillStyle = col.light;
-    g.fillText(String(m.totals[team]), 1180, y + 2);
+    const pend = pending && !pending.blank && pending.team === team ? pending.points : 0;
+    g.fillText(String(m.totals[team] + pend), 1110, y + 2);
+    if (pend) {
+      g.textAlign = 'left'; g.font = '900 18px system-ui, sans-serif';
+      g.fillText(`+${pend}`, 1114, y);
+    }
     if (m.hammer === team && !m.over) {
-      drawHammerIcon(g, 1218, y + 2, 30, col.main);
+      drawHammerIcon(g, 1160, y + 1, 26, col.main);
       g.fillStyle = '#f3e7c8';
-      g.font = '800 11px system-ui, sans-serif';
-      g.textAlign = 'center';
-      g.fillText('HAMMER', 1236, y + 19);
+      g.font = '900 14px system-ui, sans-serif';
+      g.textAlign = 'left';
+      g.fillText('HAMMER', 1180, y + 1);
     }
   }
 }

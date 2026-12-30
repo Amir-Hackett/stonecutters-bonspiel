@@ -104,11 +104,29 @@ export function drawQuarry(g, cam, t) {
   g.fillStyle = 'rgba(0,0,0,0.35)';
   g.fillRect(0, top - 10, W, 4);
   g.fillRect(0, bottom + 6, W, 4);
+  // Granite blocks along each ledge's lip
+  g.fillStyle = '#5b524b';
+  for (let x = -20; x < W; x += 74) {
+    if (top - v.y > 20) g.fillRect(x, top - 22, 70, 10);
+    if (v.y + v.h - bottom > 20) g.fillRect(x + 30, bottom + 12, 70, 10);
+  }
   for (const p of CROWD) {
     p.cheer *= 0.995;
-    const y = p.ledge === 0 ? (v.y + top) / 2 - 2 + p.dy * 0.3 : (bottom + v.y + v.h) / 2 + p.dy * 0.3;
-    if (Math.abs(y - (p.ledge === 0 ? top : bottom)) < 12) continue;
+    const y = p.ledge === 0 ? (v.y + top) / 2 - 6 + p.dy * 0.4 : (bottom + v.y + v.h) / 2 + 2 + p.dy * 0.4;
+    p.sy = null;
+    if (p.ledge === 0 ? y > top - 16 || y < v.y + 4 : y < bottom + 16 || y > v.y + v.h - 4) continue;
+    p.sy = y;
     drawSpectator(g, p, p.x, y, t);
+  }
+  // Fire barrels on the ledges
+  for (const b of braziers(cam)) {
+    const flick = 0.8 + Math.sin(t * 13 + b.x) * 0.1 + Math.sin(t * 7.3 + b.x * 0.1) * 0.08;
+    g.fillStyle = '#2e241e';
+    g.beginPath(); g.arc(b.x, b.y, 12, 0, Math.PI * 2); g.fill();
+    const fire = g.createRadialGradient(b.x, b.y, 1, b.x, b.y, 11);
+    fire.addColorStop(0, '#fff2b0'); fire.addColorStop(0.5, `rgba(255,${130 + flick * 50},40,1)`); fire.addColorStop(1, 'rgba(200,60,20,0.9)');
+    g.fillStyle = fire;
+    g.beginPath(); g.arc(b.x, b.y, 9 * flick, 0, Math.PI * 2); g.fill();
   }
   // Beyond the far boards: the quarry face, the derrick and two fire barrels
   const [farX] = toScreen(cam, SHEET.boardsX + 0.05, 0);
@@ -159,8 +177,59 @@ export function drawCraneShadow(g, cam) {
   g.restore();
 }
 
+/** Where the fire barrels stand on the two ledges, in screen pixels. */
+function braziers(cam) {
+  const v = LAYOUT.view;
+  const [, top] = toScreen(cam, 0, -SHEET.halfWidth);
+  const [, bottom] = toScreen(cam, 0, SHEET.halfWidth);
+  const list = [];
+  for (let x = 110; x < v.x + v.w; x += 300) {
+    if (top - v.y > 26) list.push({ x, y: (v.y + top) / 2 - 4, side: -1, edge: top });
+    if (v.y + v.h - bottom > 26) list.push({ x: x + 150, y: (bottom + v.y + v.h) / 2 + 2, side: 1, edge: bottom });
+  }
+  return list;
+}
+
+/**
+ * Firelight and long shadows on the ice: each fire barrel throws an orange pool onto the sheet,
+ * and the crowd on the top ledge casts long dusk shadows across it.
+ */
+export function drawLedgeLightAndShadow(g, cam) {
+  for (const p of CROWD) {
+    if (p.sy == null || p.ledge !== 0) continue;
+    const [, top] = toScreen(cam, 0, -SHEET.halfWidth);
+    g.fillStyle = 'rgba(20,20,45,0.10)';
+    g.beginPath(); g.ellipse(p.x + 10, top + 16, 6, 18, -0.35, 0, Math.PI * 2); g.fill();
+  }
+  // Dusk over the quarry: warm where the lamps hang, cold toward the far ledge
+  const v = LAYOUT.view;
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  const dusk = g.createLinearGradient(0, v.y, 0, v.y + v.h);
+  dusk.addColorStop(0, '#ffd6a8');
+  dusk.addColorStop(0.45, '#f2e6dc');
+  dusk.addColorStop(1, '#a9b9dc');
+  g.fillStyle = dusk;
+  g.fillRect(v.x, v.y, v.w, v.h);
+  g.restore();
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (const b of braziers(cam)) {
+    const rad = 2.2 * cam.scale;
+    const cy = b.edge - b.side * rad * 0.1;
+    const pool = g.createRadialGradient(b.x, cy, 6, b.x, cy, rad);
+    pool.addColorStop(0, 'rgba(255,140,50,0.55)');
+    pool.addColorStop(0.45, 'rgba(255,120,40,0.22)');
+    pool.addColorStop(1, 'rgba(255,100,30,0)');
+    g.fillStyle = pool;
+    g.fillRect(b.x - rad, cy - rad, rad * 2, rad * 2);
+  }
+  g.restore();
+}
+
 /** Warm lamp pools on the ice, drawn after the sheet: work lamps strung along both ledges. */
 export function drawLampLight(g, cam) {
+  drawLedgeLightAndShadow(g, cam);
   g.save();
   g.globalCompositeOperation = 'lighter';
   for (const side of [-1, 1]) {
