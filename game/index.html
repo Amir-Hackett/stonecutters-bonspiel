@@ -12,10 +12,12 @@
 <body>
 <canvas id="game" aria-label="Stonecutters' Bonspiel, a curling game"></canvas>
 <p id="status" role="status" aria-live="polite"></p>
-<!-- The physics of the sheet first, then the rules and the score, the rival skip, the flow of
-     play, the controls, the drawing, sound, and the music last. -->
+<!-- The physics of the sheet first (with the quarry's shadow on the ice), then the rules and the
+     score, the rival skip and the skip's choice, the flow of play, the controls, the drawing,
+     sound, and the music last. -->
 <script type="module" src="./src/sheet-geometry.js"></script>
 <script type="module" src="./src/stone-slide-and-curl.js"></script>
+<script type="module" src="./src/quarry-shadow-on-the-ice.js"></script>
 <script type="module" src="./src/sweeping-bends-the-line.js"></script>
 <script type="module" src="./src/takeout-collisions.js"></script>
 <script type="module" src="./src/rules-hog-backline-free-guard-zone.js"></script>
@@ -24,6 +26,7 @@
 <script type="module" src="./src/hammer-and-last-stone.js"></script>
 <script type="module" src="./src/shot-calls-and-weights.js"></script>
 <script type="module" src="./src/opponent-plans-its-end.js"></script>
+<script type="module" src="./src/skip-weighs-two-shots.js"></script>
 <script type="module" src="./src/play-the-end.js"></script>
 <script type="module" src="./src/delivery-controls.js"></script>
 <script type="module" src="./src/draw-frame.js"></script>
