@@ -173,8 +173,23 @@ export function sweeperSpots(stone) {
 }
 
 /** The skip in the house, broom held out on the ice where the thrower should aim. */
-export function drawSkip(g, cam, team, aim, t) {
+export function drawSkip(g, cam, team, aim, t, stones = []) {
   const col = TEAM_COLOURS[team];
   const body = { x: aim.x + 0.75, y: aim.y + 0.12 + Math.sin(t * 2) * 0.01 };
+  // Standing over stones, the skip fades to a ghost so every stone shows; the broom head at the
+  // aim is drawn solid on top either way.
+  const over = skipOverStones(aim, stones);
+  g.save();
+  if (over) g.globalAlpha = 0.28;
   drawPerson(g, cam, body, aim, { x: 0, y: 1 }, col, 0.1, 0);
+  g.restore();
+  const [ax, ay] = toScreen(cam, aim.x, aim.y);
+  const s = cam.scale / 106;
+  g.fillStyle = '#1b1512'; g.strokeStyle = col.main; g.lineWidth = 2.5;
+  g.beginPath(); g.roundRect(ax - 6 * s, ay - 15 * s, 12 * s, 30 * s, 3 * s); g.fill(); g.stroke();
+}
+
+/** Does the skip's figure (from the broom head back to the body) stand over a stone in play? */
+export function skipOverStones(aim, stones) {
+  return stones.some((st) => st.inPlay && st.x > aim.x - 0.35 && st.x < aim.x + 1.25 && Math.abs(st.y - aim.y) < 0.75);
 }

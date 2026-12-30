@@ -82,7 +82,8 @@ export function drawClubScoreboard(g, m, names, pending = null) {
   }
   if (pending && !pending.blank) {
     // The end just scored, its card going up: outlined and marked with the points.
-    const col = Math.min(cols, running[pending.team] + pending.points) - 1;
+    // Hung at the side's new total: the match score, plus this end's points
+    const col = Math.min(cols, m.totals[pending.team] + pending.points) - 1;
     const x = cx + col * cw + 4;
     const y = pending.team === 0 ? rowY[0] : rowY[2];
     g.fillStyle = '#ffffff';

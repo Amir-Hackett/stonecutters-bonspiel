@@ -47,17 +47,28 @@ export function freeLabelSpot(g, cam, stones, x, y, w, h, avoidHouse, placed = [
   for (const [dx, dy] of tries) {
     const lx = x + dx; const ly = y + dy;
     const top = ly - h + 2;
-    if (lx < v.x + 8 || lx + w > v.x + v.w - 8 || top < v.y + LAYOUT.ledge + 8 || ly + 16 > v.y + v.h) continue;
+    if (lx < v.x + 8 || lx + w > v.x + v.w - 8 || top < v.y + LAYOUT.ledge + 8 || ly + 24 > v.y + v.h) continue;
     if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, s.rad ? s.rad * cam.scale : r); })) continue;
     if (avoidHouse && rectHitsCircle(lx, top, w, h + 8, hx, hy, hr)) continue;
     if (placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 12 > p.y)) continue;
     placed.push({ x: lx, y: top, w, h: h + 8 });
     return [lx, ly];
   }
-  // Nothing fitted: take the first spot, pulled inside the frame
-  const fx = Math.max(v.x + 8, Math.min(v.x + v.w - w - 8, x + tries[0][0]));
-  const fy = Math.max(v.y + LAYOUT.ledge + h + 8, Math.min(v.y + v.h - 16, y + tries[0][1]));
-  placed.push({ x: fx, y: fy - h, w, h: h + 8 });
+  // Nothing near fitted: search the whole view for the nearest spot that covers no stone, no
+  // other label and stays a clear margin inside the frame.
+  let best = null;
+  for (let ly = v.y + LAYOUT.ledge + h + 10; ly + 24 <= v.y + v.h; ly += 10) {
+    for (let lx = v.x + 10; lx + w + 10 <= v.x + v.w; lx += 14) {
+      const top = ly - h + 2;
+      if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, r); })) continue;
+      if (placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 12 > p.y)) continue;
+      const d = Math.hypot(lx - x, ly - y);
+      if (!best || d < best.d) best = { lx, ly, d };
+    }
+  }
+  const fx = best ? best.lx : Math.max(v.x + 8, Math.min(v.x + v.w - w - 8, x + tries[0][0]));
+  const fy = best ? best.ly : Math.max(v.y + LAYOUT.ledge + h + 8, Math.min(v.y + v.h - 24, y + tries[0][1]));
+  placed.push({ x: fx, y: fy - h + 2, w, h: h + 8 });
   return [fx, fy];
 }
 

@@ -20,7 +20,7 @@ import { seededRandom } from './seeded-random.js';
 export const PLAYER = 0;
 export const RIVAL = 1;
 export const PLAYER_SKIP = { name: 'Your skip', style: 'Balanced', hitBonus: 0, guardBonus: 0.05, drawBonus: 0.04, speedSigma: 0.03, lineSigma: 0.0016 };
-const SLIDE_SECONDS = 1.1;   // the delivery marker crosses the whole bar in this time
+export const SLIDE_SECONDS = 1.6; // the delivery marker crosses the whole bar in this time
 const SLIDE_SPAN = 0.5;      // the bar spans the called weight ± 0.25 m/s
 const TIME_SCALE = 2.2;      // the stone runs 2.2x real time near the house; F runs it faster
 const RUN_UP_SCALE = 3.4;    // your stone on its way down the sheet, before the far hog line
@@ -122,7 +122,7 @@ export function startProblem(g, i) {
   // The broom starts on the centre line at draw weight, not on the planner's answer
   g.aim = { x: SHEET.teeX, y: 0 }; g.calledSpeed = 2.16; g.spin = 1;
   updatePrediction(g);
-  g.callLabel = targetText(p);
+  g.callLabel = targetText(p, true); // the shot panel's big line: the short form
   g.banner = { text: `PROBLEM ${index + 1} OF ${n}: ${p.title.toUpperCase()}`, colour: '#ffd25a', sub: `${targetText(p)}. ${p.story}`, t: 0 };
 }
 

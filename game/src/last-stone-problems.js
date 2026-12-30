@@ -49,8 +49,8 @@ export const LAST_STONE_PROBLEMS = [
 ];
 
 /** What the target means in words, for the banner and the hint. */
-export function targetText(p) {
-  if (p.target.blank) return 'Blank the end (no stone in the house)';
+export function targetText(p, short = false) {
+  if (p.target.blank) return short ? 'Blank the end' : 'Blank the end (no stone in the house)';
   return p.target.score === 1 ? 'Score one' : `Score ${p.target.score === 2 ? 'two' : 'three'}`;
 }
 
@@ -60,11 +60,29 @@ export function problemSolved(p, result) {
   return !result.blank && result.team === R && result.points >= p.target.score;
 }
 
+/**
+ * The ends before the problem, for the club board, adding up to the match score: the sides take
+ * ends in turn (Gold first, as Red holds the hammer now), each side's points spread over its ends,
+ * a blank where a side has nothing left to score.
+ */
+export function earlierEnds(n, totals) {
+  const turns = [];
+  for (let e = 1; e <= n; e++) turns.push(e % 2 === 1 ? G : R);
+  const left = totals.slice();
+  return turns.map((team, i) => {
+    const mineLeft = turns.slice(i).filter((t) => t === team).length;
+    const points = Math.ceil(left[team] / mineLeft);
+    left[team] -= points;
+    return points > 0 ? { end: i + 1, team, points, blank: false } : { end: i + 1, team: null, points: 0, blank: true };
+  });
+}
+
 /** A match standing at the problem: its end and score, your hammer, the stones, one stone left. */
 export function problemMatch(p) {
   const m = newMatch(p.ends, R);
   m.end = p.end;
   m.totals = p.totals.slice();
+  m.endScores = earlierEnds(p.end - 1, p.totals);
   m.sheet = newSheet();
   m.sheet.stones = p.stones.map((s) => ({ ...s, trail: [] }));
   m.stoneInEnd = 15;

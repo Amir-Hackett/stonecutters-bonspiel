@@ -15,7 +15,7 @@ import { drawWholeSheetStrip } from './render-whole-sheet-strip.js';
 import { drawSideColumn } from './render-side-column.js';
 import { drawSkipChoice } from './render-skip-choice.js';
 import { TEAM_NAMES, teamToThrow } from './hammer-and-last-stone.js';
-import { readout, slideSpeed, PLAYER } from './play-the-end.js';
+import { readout, slideSpeed, PLAYER, SLIDE_SECONDS } from './play-the-end.js';
 import { weightName } from './shot-calls-and-weights.js';
 import { drawStartMenu } from './render-start-menu.js';
 import { LAST_STONE_PROBLEMS, targetText } from './last-stone-problems.js';
@@ -46,19 +46,24 @@ function hintFor(g) {
   }
 }
 
-function drawSlideMeter(g, ctx) {
+/** The delivery bar: large, low on the ice where the stone comes from, clear of the house. */
+export function slideMeterRect() {
   const v = LAYOUT.view;
-  const x = v.x + 40; const y = v.y + v.h - 46; const w = 420; const h = 24;
+  return { x: v.x + 90, y: v.y + v.h - 62, w: 520, h: 36 };
+}
+
+function drawSlideMeter(g, ctx) {
+  const { x, y, w, h } = slideMeterRect();
   ctx.fillStyle = 'rgba(15,12,10,0.85)';
-  ctx.fillRect(x - 10, y - 26, w + 20, h + 40);
-  ctx.fillStyle = '#efe6cf'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('DELIVERY: let go on the line', x, y - 9);
+  ctx.fillRect(x - 12, y - 32, w + 24, h + 44);
+  ctx.fillStyle = '#efe6cf'; ctx.font = '800 18px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('DELIVERY: let go on the white line', x, y - 10);
   const grad = ctx.createLinearGradient(x, 0, x + w, 0);
   grad.addColorStop(0, '#5fa8c8'); grad.addColorStop(0.5, '#9be28a'); grad.addColorStop(1, '#e8743c');
   ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = '#fff'; ctx.fillRect(x + w / 2 - 2, y - 4, 4, h + 8);
-  const p = Math.min(1, g.slide / 1.1);
-  ctx.fillStyle = '#111'; ctx.fillRect(x + p * w - 3, y - 6, 6, h + 12);
+  const p = Math.min(1, g.slide / SLIDE_SECONDS);
+  ctx.fillStyle = '#111'; ctx.fillRect(x + p * w - 4, y - 7, 8, h + 14);
   ctx.textAlign = 'right'; ctx.fillStyle = '#efe6cf';
   ctx.fillText(`${slideSpeed(g).toFixed(2)} m/s`, x + w, y - 9);
 }
@@ -87,7 +92,7 @@ export function drawFrame(ctx, g, dt) {
     const team = teamToThrow(g.match);
     if (g.phase === 'aim' && g.userChanged && g.suggestionLine && !g.choice) drawSuggestedLine(ctx, cam, g.suggestionLine, g.suggestion.call.label);
     if (g.predicted && !g.choice) drawCalledLine(ctx, cam, g.predicted, team);
-    if (!g.choice) drawSkip(ctx, cam, team, g.aim, t);
+    if (!g.choice) drawSkip(ctx, cam, team, g.aim, t, g.match.sheet.stones);
   }
   const brooms = g.thrown && g.thrown.inPlay && g.phase === 'running' && !g.hitsThisShot.length && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.5;
   if (g.phase === 'running' && g.unswept && g.nowLine && g.sweepDelta) drawSweptAgainstUnswept(ctx, cam, g.unswept, g.nowLine, g.sweepDelta, brooms ? stones.concat(sweeperSpots(g.thrown)) : stones);
