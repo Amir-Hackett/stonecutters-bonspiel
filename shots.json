@@ -1,5 +1,5 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=cover&seed=4&end=3&stone=11&at=33.6" },
-  { "name": "2-the-call.jpg", "query": "?shot=choice&seed=4" },
-  { "name": "3-last-stone.jpg", "query": "?shot=end&seed=4" }
+  { "name": "2-double-takeout.jpg", "query": "?shot=double&seed=7&end=1&after=0.3" },
+  { "name": "3-last-stone-wins.jpg", "query": "?shot=final&seed=23" }
 ]

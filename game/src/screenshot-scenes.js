@@ -13,6 +13,8 @@ import { bestDrawAndHit } from './skip-weighs-two-shots.js';
 import { leaves } from './render-skip-choice.js';
 import { crowdReact } from './render-quarry-ledge-and-crowd.js';
 import { planContext } from './play-the-end.js';
+import { solveHit, solveDraw } from './shot-calls-and-weights.js';
+import { scoreTheEnd } from './score-the-end.js';
 
 /** Throw the stone that is up, as its skip called it, with the thrower's seeded miss. */
 function throwCalled(g) {
@@ -99,6 +101,95 @@ export function sceneFromUrl(params) {
       caption: `${name(g.thrown).toUpperCase()} HITS ${name(before).toUpperCase()} · ${name(after).toUpperCase()} NOW SHOT`,
       t: 0,
     };
+  } else if (shot === 'double') {
+    // The big moment: early in the match, in the sun, a Red stone that takes two Gold stones out at
+    // once. Every hit is searched on a copy of the sheet; the one that clears most is thrown for real.
+    playToEnd(g, Number(params.get('end') || 1));
+    let best = null;
+    for (let tries = 0; tries < 120 && !best && !g.match.over; tries++) {
+      const m = g.match;
+      const golds = m.sheet.stones.filter((s) => s.inPlay && s.team !== PLAYER && s.x > SHEET.teeX - 3.2);
+      if (teamToThrow(m) === PLAYER && golds.length >= 2) {
+        for (const target of golds) for (const speed of [3.0, 3.4, 3.8]) for (const spin of [1, -1]) for (const contact of [-0.2, -0.1, 0, 0.1, 0.2]) {
+          const s = solveHit(m.sheet.polish, target, speed, spin, contact);
+          const test = copySheet(m.sheet);
+          const st = deliverStone(test, PLAYER, 9, s);
+          runUntilRest(test, st);
+          const gone = golds.filter((gs) => !test.stones.find((t) => t.id === gs.id).inPlay).length;
+          const stays = st.inPlay ? 1 : 0;
+          const score = gone * 10 + stays + (shotStone(test.stones)?.team === PLAYER ? 2 : 0);
+          if (gone >= Number(params.get('gone') || 2) && (!best || score > best.score)) best = { shot: s, score, gone };
+        }
+      }
+      if (best) break;
+      playOneStone(g);
+      if (g.phase === 'endScore') finishEnd(g);
+    }
+    const before = g.match.sheet.stones.filter((s) => s.inPlay).map((s) => s.id);
+    throwStone(g, PLAYER, best ? best.shot : g.calledShot);
+    // Run to the instant just after the last contact: the stones are flying apart
+    let lastHits = 0; let since = 0;
+    while (g.phase === 'running' && since < Number(params.get('after') || 0.16)) {
+      runSteps(g, 1, false);
+      if (g.hitsThisShot.length !== lastHits) { lastHits = g.hitsThisShot.length; since = 0; } else if (lastHits >= 2) since += 1 / 240;
+    }
+    const rest = copySheet(g.match.sheet); rest.moving = true; runUntilRest(rest, null);
+    const outIds = before.filter((id) => !rest.stones.find((s) => s.id === id).inPlay);
+    const name = (s) => `${s.team === PLAYER ? 'RED' : 'GOLD'} ${s.number}`;
+    const outs = g.match.sheet.stones.filter((s) => outIds.includes(s.id) && s.team !== PLAYER);
+    const after = shotStone(rest.stones);
+    const count = rest.stones.filter((s) => s.inPlay && after && s.team === after.team && Math.hypot(s.x - SHEET.teeX, s.y) < Math.min(...rest.stones.filter((o) => o.inPlay && o.team !== after.team).map((o) => Math.hypot(o.x - SHEET.teeX, o.y)).concat([1.99]))).length;
+    const word = outs.length >= 3 ? 'TRIPLE' : 'DOUBLE';
+    crowdReact(1);
+    g.houseCam = true;
+    const hx = g.hitsThisShot.reduce((a, h) => a + h.x, 0) / Math.max(1, g.hitsThisShot.length);
+    const hy = g.hitsThisShot.reduce((a, h) => a + h.y, 0) / Math.max(1, g.hitsThisShot.length);
+    g.camTarget = { cx: Math.max(SHEET.teeX - 1.6, Math.min(SHEET.teeX + 0.4, hx - 0.3)), scale: Number(params.get('scale') || 150), cy: Math.max(-0.5, Math.min(0.5, hy * 0.6)) };
+    g.hitFlash = g.hitFlash.map((f, i) => ({ ...f, age: 0.12 + 0.05 * (g.hitFlash.length - 1 - i) }));
+    g.banner = {
+      text: `${word} TAKE-OUT`, colour: '#ffd25a',
+      caption: `${word}! ${outs.map(name).join(' AND ')} GONE · ${after ? `${after.team === PLAYER ? 'RED' : 'GOLD'} SITS ${count}` : 'HOUSE EMPTY'}`,
+      t: 0,
+    };
+  } else if (shot === 'final') {
+    // The ending: the last stone of the last end, in full dusk. The side with the hammer looks for
+    // a draw that wins the match; the one that lies closest to the button is thrown for real.
+    playToEnd(g, g.match.ends);
+    while (g.match.stoneInEnd < 15 && g.phase !== 'endScore') playOneStone(g);
+    const m = g.match; const team = teamToThrow(m);
+    let best = null;
+    const tries = [];
+    for (const dx of [-0.3, -0.15, 0, 0.15, 0.3]) for (const dy of [-0.3, -0.15, 0, 0.15, 0.3]) for (const spin of [1, -1]) tries.push(solveDraw(m.sheet.polish, { x: SHEET.teeX + dx, y: dy }, spin));
+    for (const o of m.sheet.stones.filter((s) => s.inPlay && s.team !== team && Math.hypot(s.x - SHEET.teeX, s.y) < 2.2)) {
+      for (const speed of [2.4, 2.7, 3.1]) for (const spin of [1, -1]) for (const contact of [-0.15, -0.07, 0, 0.07, 0.15]) tries.push(solveHit(m.sheet.polish, o, speed, spin, contact));
+    }
+    for (const s of tries) {
+      const test = copySheet(m.sheet);
+      const st = deliverStone(test, team, 8, s);
+      runUntilRest(test, st);
+      const r = scoreTheEnd(test.stones);
+      const mine = m.totals[team] + (r.team === team ? r.points : 0); const theirs = m.totals[1 - team] + (r.team === 1 - team ? r.points : 0);
+      const d = Math.hypot(st.x - SHEET.teeX, st.y);
+      // Of the throws that win, the one nearest a real 10 cm off the button (not a solver's exact zero)
+      if (st.inPlay && mine > theirs && (!best || Math.abs(d - 0.1) < Math.abs(best.d - 0.1))) best = { shot: s, d };
+    }
+    g.autoplay = false; // the stone runs exactly as tried: no brooms on the copy, none here
+    throwStone(g, team, best ? best.shot : g.calledShot);
+    while (g.phase === 'running') runSteps(g, 2400, false);
+    g.match.sheet.moving = false;
+    nextStone(g); // the end is scored here
+    const last = g.thrown; const r = g.endResult;
+    finishEnd(g);
+    g.endResult = r; g.showMeasure = true;
+    const w = m.winner; const who = w === PLAYER ? 'RED' : 'GOLD';
+    g.celebrate = { team: w };
+    crowdReact(1);
+    g.hitFlash = [];
+    g.houseCam = true;
+    g.camTarget = { cx: SHEET.teeX - 0.6, scale: Number(params.get('scale') || 120), cy: 0.1 };
+    const won = last && last.team === w && r.team === w;
+    g.banner = { text: `${who} WINS`, colour: w === PLAYER ? '#ff8a70' : '#ffd25a',
+      caption: won ? `${who} WINS ${m.totals[w]}–${m.totals[1 - w]} WITH THE LAST STONE` : `${who} WINS THE BONSPIEL ${m.totals[w]}–${m.totals[1 - w]}`, t: 0 };
   } else if (shot === 'choice') {
     // A Red stone late in an end, with stones of both colours in the house and the shadow across
     // it: the skip's two best shots, a draw and a hit, played out with what each would leave.
