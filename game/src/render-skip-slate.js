@@ -69,16 +69,15 @@ export function drawShotSlate(g, rd) {
   }
   chalk(g, `Stone ${rd.liveSpeed.toFixed(2)} m/s · ${rd.liveRpm.toFixed(1)} rpm ${rd.spin > 0 ? '↻' : '↺'}`, x, r.y + 112, 14, '#cfe6f0', 700);
   if (rd.sweepDelta) {
-    chalk(g, `Swept: +${rd.sweepDelta.farther.toFixed(1)} m farther`, x, r.y + 136, 17, '#8fe0ff', 900);
-    chalk(g, `${rd.sweepDelta.straighter.toFixed(2)} m straighter`, x + 178, r.y + 136, 13, '#8fe0ff', 800);
+    chalk(g, `Swept +${rd.sweepDelta.farther.toFixed(1)} m · ${rd.sweepDelta.straighter.toFixed(2)} m straighter`, x, r.y + 132, 15, '#8fe0ff', 900);
   } else {
-    chalk(g, 'Brooms ready', x, r.y + 136, 15, '#8fe0ff', 800);
+    chalk(g, 'Brooms ready (hold Space)', x, r.y + 132, 15, '#8fe0ff', 800);
   }
   // Broom reserve bar
   g.fillStyle = 'rgba(255,255,255,0.12)';
-  g.fillRect(x, r.y + 145, r.w - 24, 9);
+  g.fillRect(x, r.y + 138, r.w - 24, 7);
   g.fillStyle = rd.sweeping ? '#8fe0ff' : '#5fa8c8';
-  g.fillRect(x, r.y + 145, (r.w - 24) * Math.max(0, rd.stamina), 9);
+  g.fillRect(x, r.y + 138, (r.w - 24) * Math.max(0, rd.stamina), 7);
 }
 
 /** The right slate: the rival skip and the house count. */
@@ -88,12 +87,12 @@ export function drawHouseSlate(g, rd) {
   drawSkipFace(g, r.x + 34, r.y + 36, 22, 1, rd.rivalMood, rd.rivalBeard);
   chalk(g, rd.rivalName, r.x + 66, r.y + 26, 16, '#fff6d8', 900);
   chalk(g, `${rd.rivalStyle} · ${rd.rivalMotto}`, r.x + 66, r.y + 44, 12, '#b9c4bd', 700);
-  chalk(g, rd.rivalPlan, r.x + 12, r.y + 76, 12, '#eef0e6', 600);
-  chalk(g, 'HOUSE COUNT', r.x + 12, r.y + 98, 12, '#b9c4bd', 800);
+  chalk(g, rd.rivalPlan, r.x + 12, r.y + 66, 12, '#ffd25a', 700);
+  chalk(g, 'HOUSE COUNT', r.x + 12, r.y + 86, 12, '#b9c4bd', 800);
   const list = rd.house.slice(0, 3);
-  if (list.length === 0) chalk(g, 'Empty house: a blank end', r.x + 12, r.y + 120, 15, '#eef0e6', 800);
+  if (list.length === 0) chalk(g, 'Empty house: a blank end', r.x + 12, r.y + 106, 15, '#eef0e6', 800);
   list.forEach((h, i) => {
-    const y = r.y + 120 + i * 19;
+    const y = r.y + 106 + i * 18;
     const col = TEAM_COLOURS[h.team];
     g.fillStyle = col.main;
     g.beginPath(); g.arc(r.x + 20, y - 5, 7, 0, Math.PI * 2); g.fill();

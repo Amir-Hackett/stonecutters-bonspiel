@@ -2,7 +2,7 @@
 // on the ice, the proof overlays, the scoreboard, the slates, the whole-sheet strip and the hint.
 
 import { W, H, LAYOUT, easeCamera, toScreen } from './camera-and-layout.js';
-import { drawQuarry, drawLampLight } from './render-quarry-rink.js';
+import { drawQuarry, drawLampLight, drawCraneShadow } from './render-quarry-rink.js';
 import { drawSheet, drawPolish, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
 import { drawSweepers, drawSkip } from './render-sweepers.js';
 import { drawClubScoreboard } from './render-club-scoreboard.js';
@@ -84,9 +84,10 @@ export function drawFrame(ctx, g, dt) {
   clipToView(ctx);
   drawSheet(ctx, cam);
   drawPolish(ctx, cam, g.match.sheet.polish);
+  drawCraneShadow(ctx, cam);
   drawLampLight(ctx, cam);
   const stones = g.match.sheet.stones;
-  drawPaths(ctx, cam, stones, g.thrown && g.thrown.id);
+  drawPaths(ctx, cam, stones, g.thrown && g.thrown.id, g.hitsThisShot.map((h) => h.b).concat(g.hitsThisShot.map((h) => h.a)));
   if (g.phase === 'aim' || g.phase === 'slide' || g.phase === 'rivalAim') {
     const team = teamToThrow(g.match);
     if (g.predicted) drawCalledLine(ctx, cam, g.predicted, team);
@@ -99,7 +100,7 @@ export function drawFrame(ctx, g, dt) {
     drawStone(ctx, cam, st, { number: true });
   }
   if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true);
-  if (g.thrown && g.thrown.inPlay && g.phase === 'running' && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.05) {
+  if (g.thrown && g.thrown.inPlay && g.phase === 'running' && !g.hitsThisShot.length && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.5) {
     drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
   }
   for (const h of g.hitFlash) drawContactFlash(ctx, cam, h, h.age);
@@ -107,7 +108,7 @@ export function drawFrame(ctx, g, dt) {
   ctx.restore();
   if (g.phase === 'slide') drawSlideMeter(g, ctx);
   if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub);
-  drawClubScoreboard(ctx, g.match, [TEAM_NAMES[0], `${g.rival.name}'s Gold`]);
+  drawClubScoreboard(ctx, g.match, [TEAM_NAMES[0], `${g.rival.name}'s Gold`], g.phase === 'endScore' ? g.endResult : null);
   drawWholeSheetStrip(ctx, g.match.sheet, cam);
   drawShotSlate(ctx, rd);
   drawHouseSlate(ctx, rd);

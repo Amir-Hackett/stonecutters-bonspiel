@@ -31,16 +31,21 @@ export function judgePosition(stones, team, hasHammer, stonesLeftMine, stonesLef
   if (finished) return value;
   // Not over: points can still change hands, so count them at a discount and add the shape.
   const late = 1 - (stonesLeftMine + stonesLeftTheirs) / 16;
-  value *= 0.45 + 0.5 * late;
+  value *= 0.1 + 0.85 * late;
+  const theirsLeft = stonesLeftTheirs > 0;
   for (const s of stones) {
     if (!s.inPlay) continue;
     const mine = s.team === team ? 1 : -1;
-    if (isInHouse(s)) value += mine * 0.32 * (1 - distanceToButton(s) / (HOUSE.r12 + STONE_RADIUS));
-    else if (isInFreeGuardZone(s)) {
+    if (isInHouse(s)) {
+      value += mine * (0.2 + 0.15 * late) * (1 - distanceToButton(s) / (HOUSE.r12 + STONE_RADIUS));
+      // An open stone in the house can be hit; one tucked behind a guard is hard to reach.
+      const covered = stones.some((c) => c !== s && c.inPlay && c.x > SHEET.farHogX && c.x < s.x - 0.45 && Math.abs(c.y - s.y) < 0.36);
+      if (mine > 0 && theirsLeft) value += covered ? 0.16 : -0.2;
+    } else if (isInFreeGuardZone(s)) {
       const centre = Math.abs(s.y) < 0.7;
       // A centre guard helps the side without the hammer; corner guards help the hammer.
       const helpful = (centre && !hasHammer) || (!centre && hasHammer);
-      value += mine * (helpful ? 0.18 + (skip ? skip.guardBonus : 0) : 0.05) * (1 - late);
+      value += mine * (helpful ? 0.36 + (skip ? skip.guardBonus : 0) : 0.06) * (1 - late);
     }
   }
   // The hammer wants an open sheet; the side without it wants traffic to hide behind.
@@ -142,11 +147,11 @@ export function throwWithError(shot, skip, rand) {
 /** A sentence for the slate: the plan for the end, from the hammer and the score. */
 export function planForTheEnd(hasHammer, scoreDiff, endsLeft) {
   if (hasHammer) {
-    if (scoreDiff < 0 && endsLeft <= 2) return 'Hammer, behind late: keep the house busy and go for two.';
-    return 'Hammer: keep the centre open, play the corners, score two or blank.';
+    if (scoreDiff < 0 && endsLeft <= 2) return 'Plan: hammer, behind: fill the house, take 2';
+    return 'Plan: hammer: corners open, take 2 or blank';
   }
-  if (scoreDiff > 0 && endsLeft <= 2) return 'No hammer, ahead: hit everything and force them to one.';
-  return 'No hammer: centre guard first, come around it, steal or force one.';
+  if (scoreDiff > 0 && endsLeft <= 2) return 'Plan: no hammer, ahead: hit, force them to 1';
+  return 'Plan: no hammer: centre guard, steal or force 1';
 }
 
 /** Short label for a call, as the slate shows it. */

@@ -115,6 +115,7 @@ export function throwStone(g, team, shot) {
   g.sweepDelta = null;
   g.sweepOn = false;
   g.sweepPolicyNext = 0;
+  g.hitFlash = [];
   g.phase = 'running';
   g.events.push({ type: 'release' });
 }

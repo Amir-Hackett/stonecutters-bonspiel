@@ -78,21 +78,29 @@ export function drawPolish(g, cam, map) {
     for (let c = 0; c < map.cols; c++) {
       const p = map.polish[r * map.cols + c];
       if (p < 0.04) continue;
-      const [sx, sy] = toScreen(cam, map.x0 + c * map.cell, -SHEET.halfWidth + r * map.cell);
-      g.fillStyle = `rgba(120,210,255,${0.10 + p * 0.32})`;
-      g.fillRect(sx, sy, map.cell * s + 0.6, map.cell * s + 0.6);
+      const [sx, sy] = toScreen(cam, map.x0 + (c + 0.5) * map.cell, -SHEET.halfWidth + (r + 0.5) * map.cell);
+      g.fillStyle = `rgba(120,210,255,${0.08 + p * 0.22})`;
+      g.beginPath(); g.ellipse(sx, sy, map.cell * s * 0.9, map.cell * s * 0.75, 0, 0, Math.PI * 2); g.fill();
     }
   }
   g.restore();
 }
 
 /** Each stone's path this end: bright where it was swept, a thin line where it ran free. */
-export function drawPaths(g, cam, stones, focusId) {
+export function drawPaths(g, cam, stones, focusId, struckIds = []) {
   g.lineCap = 'butt';
   for (const st of stones) {
     if (st.trail.length < 2) continue;
     const col = TEAM_COLOURS[st.team];
     const focus = st.id === focusId;
+    if (struckIds.includes(st.id) && !focus) {
+      // A stone knocked on this shot: its path from the hit drawn bold in its own colour.
+      const pts = st.trail.slice(st.struckAt || 0);
+      g.strokeStyle = col.main; g.lineWidth = 4; g.setLineDash([9, 5]);
+      g.beginPath();
+      pts.forEach((p, i) => { const [x, y] = toScreen(cam, p.x, p.y); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+      g.stroke(); g.setLineDash([]);
+    }
     for (let i = 1; i < st.trail.length; i++) {
       const a = st.trail[i - 1];
       const b = st.trail[i];
@@ -109,7 +117,7 @@ export function drawPaths(g, cam, stones, focusId) {
         g.beginPath(); g.moveTo(bx - 4, by - w); g.lineTo(bx + 4, by + w); g.moveTo(bx - 9, by - w); g.lineTo(bx - 1, by + w); g.stroke();
       }
       g.strokeStyle = focus ? col.main : col.dark;
-      g.globalAlpha = focus ? 0.95 : 0.3;
+      g.globalAlpha = focus ? 0.95 : 0.2;
       g.lineWidth = focus ? 3 : 1.4;
       g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
       g.globalAlpha = 1;

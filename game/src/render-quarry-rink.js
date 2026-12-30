@@ -130,18 +130,50 @@ export function drawQuarry(g, cam, t) {
   }
 }
 
-/** Warm lamp pools on the ice, drawn after the sheet: a string of work lamps along the top ledge. */
+/**
+ * The derrick's lattice boom lies across the sheet as a long shadow, its hook hanging a lantern
+ * over the house: the quarry's own mark on the ice.
+ */
+export function drawCraneShadow(g, cam) {
+  const v = LAYOUT.view;
+  const [hx, hy] = toScreen(cam, SHEET.teeX + 0.2, -SHEET.halfWidth - 1.5);
+  const [ax, ay] = toScreen(cam, SHEET.teeX - 11, SHEET.halfWidth + 1.2);
+  const nx = -(hy - ay); const ny = hx - ax; const nl = Math.hypot(nx, ny);
+  const wpx = 0.55 * cam.scale;
+  const ox = (nx / nl) * wpx; const oy = (ny / nl) * wpx;
+  g.save();
+  g.beginPath(); g.rect(v.x, v.y, v.w, v.h); g.clip();
+  g.strokeStyle = 'rgba(20,30,50,0.16)';
+  g.lineWidth = Math.max(2, 0.07 * cam.scale);
+  g.beginPath();
+  g.moveTo(ax - ox, ay - oy); g.lineTo(hx - ox, hy - oy);
+  g.moveTo(ax + ox, ay + oy); g.lineTo(hx + ox, hy + oy);
+  const n = 26;
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n; const t1 = (i + 1) / n;
+    const s = i % 2 ? 1 : -1;
+    g.moveTo(ax + (hx - ax) * t0 + ox * s, ay + (hy - ay) * t0 + oy * s);
+    g.lineTo(ax + (hx - ax) * t1 - ox * s, ay + (hy - ay) * t1 - oy * s);
+  }
+  g.stroke();
+  g.restore();
+}
+
+/** Warm lamp pools on the ice, drawn after the sheet: work lamps strung along both ledges. */
 export function drawLampLight(g, cam) {
   g.save();
   g.globalCompositeOperation = 'lighter';
-  for (let x = 12; x < SHEET.boardsX; x += 6) {
-    const [sx, sy] = toScreen(cam, x, -SHEET.halfWidth - 0.4);
-    const rad = 3.4 * cam.scale;
-    const pool = g.createRadialGradient(sx, sy + rad * 0.45, 4, sx, sy + rad * 0.45, rad);
-    pool.addColorStop(0, 'rgba(255,190,110,0.16)');
-    pool.addColorStop(1, 'rgba(255,170,90,0)');
-    g.fillStyle = pool;
-    g.fillRect(sx - rad, sy - rad * 0.6, rad * 2, rad * 2.2);
+  for (const side of [-1, 1]) {
+    for (let x = 12 + (side > 0 ? 3 : 0); x < SHEET.boardsX; x += 6) {
+      const [sx, sy] = toScreen(cam, x, side * (SHEET.halfWidth + 0.3));
+      const rad = 2.6 * cam.scale;
+      const pool = g.createRadialGradient(sx, sy - side * rad * 0.35, 4, sx, sy - side * rad * 0.35, rad);
+      pool.addColorStop(0, 'rgba(255,180,90,0.30)');
+      pool.addColorStop(0.5, 'rgba(255,160,80,0.10)');
+      pool.addColorStop(1, 'rgba(255,150,70,0)');
+      g.fillStyle = pool;
+      g.fillRect(sx - rad, sy - rad * 1.4, rad * 2, rad * 2.8);
+    }
   }
   g.restore();
   // The lamps themselves on their wire
@@ -153,6 +185,13 @@ export function drawLampLight(g, cam) {
   for (let x = 12; x < SHEET.boardsX; x += 6) {
     const [sx, sy] = toScreen(cam, x, -SHEET.halfWidth - 0.32);
     g.fillStyle = '#ffd890';
-    g.beginPath(); g.arc(sx, sy, 4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(sx, sy, 5, 0, Math.PI * 2); g.fill();
   }
+  // A cold dusk falls off toward the edges of the view
+  const v = LAYOUT.view;
+  const vig = g.createRadialGradient(v.x + v.w * 0.6, v.y + v.h / 2, v.h * 0.4, v.x + v.w * 0.6, v.y + v.h / 2, v.w * 0.75);
+  vig.addColorStop(0, 'rgba(20,30,60,0)');
+  vig.addColorStop(1, 'rgba(20,30,60,0.30)');
+  g.fillStyle = vig;
+  g.fillRect(v.x, v.y, v.w, v.h);
 }

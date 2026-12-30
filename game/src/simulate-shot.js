@@ -35,6 +35,7 @@ export function deliverStone(sheet, team, number, shot) {
     trail: [{ x: SHEET.releaseX, y: 0, swept: false }], out: null,
   };
   for (const s of sheet.stones) s.thrown = false;
+  sheet.shotNo = (sheet.shotNo || 0) + 1;
   sheet.stones.push(stone);
   sheet.moving = true;
   return stone;
@@ -67,6 +68,10 @@ export function stepSheet(sheet, sweep, recordTrail = true) {
       if (a.vx === 0 && a.vy === 0 && b.vx === 0 && b.vy === 0) continue;
       const speed = resolveTakeoutContact(a, b);
       if (speed > 0.02) {
+        for (const s of [a, b]) {
+          if (s.struckShot !== sheet.shotNo) { s.struckShot = sheet.shotNo; s.struckAt = s.trail.length; }
+          s.trail.push({ x: s.x, y: s.y, swept: false });
+        }
         hits.push({ a: a.id, b: b.id, speed, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, time: sheet.time });
         anyMoving = true;
       }

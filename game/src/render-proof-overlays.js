@@ -50,8 +50,12 @@ export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta) {
   g.beginPath(); g.arc(nx, ny, 7, 0, Math.PI * 2); g.fill();
   if (delta && delta.farther > 0.05) {
     const top = toScreen(cam, 0, -SHEET.halfWidth)[1];
-    tag(g, Math.min(ux, nx) - 40, top + 28, `SWEEPING: +${delta.farther.toFixed(1)} m farther · ${delta.straighter.toFixed(2)} m straighter`, '#0096e6', '#fff', 16);
-    tag(g, ux - 70, uy + 30, 'unswept stops here', 'rgba(40,40,60,0.85)', '#fff', 13);
+    const text = `SWEPT LINE: +${delta.farther.toFixed(1)} m farther · ${delta.straighter.toFixed(2)} m straighter than unswept`;
+    g.font = '800 17px system-ui, sans-serif';
+    const w = g.measureText(text).width + 14;
+    tag(g, Math.max(10, Math.min(LAYOUT.view.w - w - 10, Math.min(ux, nx) - w * 0.6)), top + 30, text, '#0096e6', '#fff', 17);
+    const below = uy >= ny ? 1 : -1;
+    tag(g, ux - 150, uy + (below > 0 ? 34 : -22), 'unswept line stops here', 'rgba(40,40,60,0.9)', '#fff', 13);
   }
 }
 
@@ -96,8 +100,10 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll) {
 /** A banner across the top of the view for the moment: "LAST STONE", "TAKE-OUT", the end's result. */
 export function drawBanner(g, text, colour, sub) {
   const v = LAYOUT.view;
+  g.font = '700 15px system-ui, sans-serif';
+  const subW = sub ? g.measureText(sub).width : 0;
   g.font = '900 30px system-ui, sans-serif';
-  const w = Math.max(g.measureText(text).width, sub ? 300 : 0) + 40;
+  const w = Math.max(g.measureText(text).width, subW) + 40;
   const x = v.x + 18;
   const y = v.y + 8;
   g.fillStyle = 'rgba(15,12,10,0.82)';

@@ -7,6 +7,8 @@ import { stoneSpeed } from './stone-slide-and-curl.js';
 import { teamToThrow } from './hammer-and-last-stone.js';
 import { createGame, beginMatch, throwStone, runSteps, nextStone, finishEnd, PLAYER, PLAYER_SKIP } from './play-the-end.js';
 import { throwWithError } from './opponent-plans-its-end.js';
+import { copySheet, runUntilRest, deliverStone } from './simulate-shot.js';
+import { shotStone } from './score-the-end.js';
 
 /** Throw the stone that is up, as its skip called it, with the thrower's seeded miss. */
 function throwCalled(g) {
@@ -41,29 +43,54 @@ export function sceneFromUrl(params) {
   if (shot === 'cover') {
     playToEnd(g, 3);
     // Play on to a Red stone late in the end with stones of both colours in the house.
-    while (!(teamToThrow(g.match) === PLAYER && g.match.stoneInEnd >= 9 && !g.call.hit)) {
+    while (!(teamToThrow(g.match) === PLAYER && g.match.stoneInEnd >= 9 && (g.call.kind === 'draw' || g.call.kind === 'freeze'))) {
       playOneStone(g);
       if (g.phase === 'endScore') finishEnd(g);
     }
-    throwCalled(g);
-    // The brooms go on early so the whole run shows what sweeping does.
-    g.call = { ...g.call, target: { x: SHEET.backX + 2, y: 0 } };
-    while (g.phase === 'running' && g.thrown.x < 29.4) runSteps(g, 1, false);
+    // The thrower leaves it light; the brooms carry it to the call.
+    throwStone(g, PLAYER, { ...g.calledShot, speed: g.calledShot.speed - 0.075 });
+    while (g.phase === 'running' && g.thrown.x < 29.6) runSteps(g, 1, false);
     g.camTarget = { cx: 31.7, scale: 88 };
   } else if (shot === 'takeout') {
     playToEnd(g, 2);
-    for (let tries = 0; tries < 40; tries++) {
-      if (teamToThrow(g.match) === PLAYER && g.call.hit && g.call.hit.team !== PLAYER) break;
-      playOneStone(g);
+    // Find a Red take-out on the Gold stone that is shot: the hit that changes the count.
+    const wanted = () => teamToThrow(g.match) === PLAYER && g.call.kind === 'takeout' && g.call.hit.team !== PLAYER && g.houseBefore && g.houseBefore.id === g.call.hit.id;
+    let thrownShot = null;
+    for (let tries = 0; tries < 90; tries++) {
+      if (wanted()) {
+        // Try the throw as it will really go on a copy; keep it if it turns the count to Red.
+        const shot = throwWithError(g.calledShot, PLAYER_SKIP, g.rand);
+        const test = copySheet(g.match.sheet);
+        const s = deliverStone(test, PLAYER, 9, shot);
+        runUntilRest(test, s);
+        const after = shotStone(test.stones);
+        if (after && after.team === PLAYER) { thrownShot = shot; break; }
+        throwStone(g, PLAYER, shot);
+        while (g.phase === 'running') runSteps(g, 2400, false);
+        nextStone(g);
+      } else playOneStone(g);
       if (g.phase === 'endScore') finishEnd(g);
     }
-    throwCalled(g);
+    if (thrownShot) throwStone(g, PLAYER, thrownShot); else throwCalled(g);
     while (g.phase === 'running' && g.hitsThisShot.length === 0) runSteps(g, 1, false);
     const t0 = g.match.sheet.time;
     while (g.phase === 'running' && g.match.sheet.time - t0 < 0.45) runSteps(g, 1, false);
     const h = g.hitsThisShot[0] || { x: SHEET.teeX, y: 0 };
-    g.camTarget = { cx: Math.min(SHEET.teeX + 0.6, h.x + 0.4), scale: 96, cy: 0 };
+    g.camTarget = { cx: Math.min(SHEET.teeX + 1.2, h.x + 1.0), scale: 112, cy: Math.max(-0.4, Math.min(0.4, h.y * 0.5)) };
     g.hitFlash = g.hitFlash.map((f) => ({ ...f, age: 0.15 }));
+    // Where the stones will lie: run a copy to rest to name the shot stone after the hit.
+    const rest = copySheet(g.match.sheet);
+    rest.moving = true;
+    runUntilRest(rest, null);
+    const after = shotStone(rest.stones);
+    const name = (s) => (s ? `${s.team === PLAYER ? 'Red' : 'Gold'} ${s.number}` : 'none');
+    const before = g.houseBefore;
+    g.banner = {
+      text: `${g.callLabel.toUpperCase()}`,
+      colour: '#ff8a70',
+      sub: `Called ${g.calledShot.speed.toFixed(2)} m/s · thrown ${g.thrownShot.speed.toFixed(2)} · shot stone ${name(before)} → ${name(after)}`,
+      t: 0,
+    };
   } else if (shot === 'end') {
     playToEnd(g, 3);
     while (g.phase !== 'endScore') playOneStone(g);

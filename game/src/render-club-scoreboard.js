@@ -36,7 +36,7 @@ export function drawHammerIcon(g, x, y, size, colour) {
 /**
  * Draw the board. `m` is the match; `names` the two side names.
  */
-export function drawClubScoreboard(g, m, names) {
+export function drawClubScoreboard(g, m, names, pending = null) {
   const b = LAYOUT.board;
   plank(g, b.x + 8, b.y + 6, b.w - 16, b.h - 10);
   // Left: the end and the hammer
@@ -78,6 +78,22 @@ export function drawClubScoreboard(g, m, names) {
     g.fillStyle = '#111';
     g.font = '900 18px system-ui, sans-serif';
     g.fillText(String(e.end), x + (cw - 8) / 2, y + 14);
+  }
+  if (pending && !pending.blank) {
+    // The end just scored, its card going up: outlined and marked with the points.
+    const col = Math.min(cols, running[pending.team] + pending.points) - 1;
+    const x = cx + col * cw + 4;
+    const y = pending.team === 0 ? rowY[0] : rowY[2];
+    g.fillStyle = TEAM_COLOURS[pending.team].light;
+    g.fillRect(x - 3, y - 3, cw - 2, 32);
+    g.fillStyle = TEAM_COLOURS[pending.team].main;
+    g.fillRect(x, y, cw - 8, 26);
+    g.fillStyle = '#111';
+    g.font = '900 18px system-ui, sans-serif';
+    g.fillText(String(m.end), x + (cw - 8) / 2, y + 14);
+    g.fillStyle = TEAM_COLOURS[pending.team].light;
+    g.font = '900 15px system-ui, sans-serif';
+    g.fillText(`+${pending.points}`, x + (cw - 8) / 2, pending.team === 0 ? y + 44 : y - 14);
   }
   blanks.forEach((end, i) => {
     g.fillStyle = '#d9d2c0';
