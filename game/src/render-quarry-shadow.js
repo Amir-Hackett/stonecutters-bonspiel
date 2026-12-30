@@ -24,7 +24,9 @@ export function drawQuarryShadow(g, cam, depth) {
   const botY = v.y + v.h + 10;
   g.save();
   // Low sun on the open ice
-  g.fillStyle = 'rgba(255,196,128,0.2)';
+  g.globalCompositeOperation = 'screen';
+  g.fillStyle = 'rgba(255,170,100,0.38)'; // low sun: the open ice glows warm
+
   g.beginPath();
   g.moveTo(pts[0][0], botY);
   for (const [x, y] of pts) g.lineTo(x, y);
