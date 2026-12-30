@@ -19,7 +19,8 @@ export function drawSkipChoice(g, cam, options, stones) {
   options.forEach((o, i) => {
     const col = OPTION_COLOURS[i];
     // The path, bold, with a dark casing so it reads on sun and on shade
-    for (const [w, c] of [[8, 'rgba(10,20,40,0.55)'], [4.5, col]]) {
+    const thick = LAYOUT.houseCam ? 1.8 : 1;
+    for (const [w, c] of [[8 * thick, 'rgba(10,20,40,0.55)'], [4.5 * thick, col]]) {
       g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round';
       g.beginPath();
       o.path.forEach((p, k) => { const [x, y] = toScreen(cam, p.x, p.y); if (k) g.lineTo(x, y); else g.moveTo(x, y); });
@@ -40,13 +41,15 @@ export function drawSkipChoice(g, cam, options, stones) {
   // Labels after the paths so no path crosses a label
   labels.forEach((o, i) => {
     // Big and short: the shot and what it leaves (the full call name is in the game's side column)
-    const size = LAYOUT.houseCam ? 38 : 22;
-    const text = LAYOUT.houseCam ? `${'AB'[i]} ${i ? 'HIT' : 'DRAW'}: ${leaves(o.count)}` : `${'AB'[i]} · ${o.label}: ${leaves(o.count)}`;
+    const size = LAYOUT.houseCam ? 40 : 22;
+    // A payoff on the board ("B HIT: RED 2 · WINS 4–3"), when the scene has worked one out
+    const text = o.payoff || (LAYOUT.houseCam ? `${'AB'[i]} ${i ? 'HIT' : 'DRAW'}: ${leaves(o.count)}` : `${'AB'[i]} · ${o.label}: ${leaves(o.count)}`);
     g.font = `900 ${size}px system-ui, sans-serif`;
     const w = g.measureText(text).width + 14;
     const anchor = o.rest.inPlay ? o.rest : o.path[Math.max(0, o.path.length - 12)];
     const [ax, ay] = toScreen(cam, anchor.x, anchor.y);
-    const [lx, ly] = freeLabelSpot(g, cam, stones.concat(o.rest.inPlay ? [o.rest] : []), ax - w - 2.2 * cam.scale, ay + (i ? size + 30 : -size - 10), w, size, false, placed);
+    // A scene may set where the labels stand (screen x, y), clear of both paths
+    const [lx, ly] = o.labelAt || freeLabelSpot(g, cam, stones.concat(o.rest.inPlay ? [o.rest] : []), ax - w - 2.2 * cam.scale, ay + (i ? size + 30 : -size - 10), w, size, false, placed);
     drawTag(g, lx, ly, text, OPTION_COLOURS[i], '#0b1420', size);
   });
 }

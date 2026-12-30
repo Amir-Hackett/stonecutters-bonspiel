@@ -1,5 +1,5 @@
 [
-  { "name": "1-cover.jpg", "query": "?shot=cover&seed=20&end=5&stone=15&at=31.6&light=0.05&from=22" },
-  { "name": "2-the-shadow.jpg", "query": "?shot=shade&seed=20&end=6" },
-  { "name": "3-last-stone-wins.jpg", "query": "?shot=final&seed=33" }
+  { "name": "1-cover.jpg", "query": "?shot=cover&seed=34&end=6&stone=15&at=31.6&light=0.05&from=22" },
+  { "name": "2-the-call.jpg", "query": "?shot=choice&seed=26&end=6&stone=15&cx=34.9&scale=125&cy=0.15&ly=600" },
+  { "name": "3-the-double-wins.jpg", "query": "?shot=choice&seed=26&end=6&stone=15&play=hit&measure=1" }
 ]

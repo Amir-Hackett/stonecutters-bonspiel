@@ -217,8 +217,45 @@ export function sceneFromUrl(params) {
     g.hitFlash = [];
     g.thrown = null;
     g.houseCam = true;
-    g.camTarget = { cx: SHEET.teeX - 1.2, scale: 118, cy: -0.1 };
-    if (g.choice) g.banner = { text: 'THE CALL', colour: '#fff6d8', caption: 'YOUR CALL: A DRAW OR B HIT?', t: 0 };
+    const m = g.match;
+    const lastEnd = m.end >= m.ends + m.extraEnds;
+    // What each shot is worth on the board, from the count it leaves
+    const after = (count) => m.totals.map((t, i) => (!count.blank && count.team === i ? t + count.points : t));
+    const payoff = (o, i) => {
+      const [r, gd] = after(o.count);
+      const what = o.count.blank ? 'BLANK' : `${o.count.team === PLAYER ? 'RED' : 'GOLD'} ${o.count.points}`;
+      const verdict = !lastEnd ? `${r}–${gd}` : r > gd ? `WINS ${r}–${gd}` : r === gd ? `${r}–${gd}, EXTRA END` : `LOSES ${r}–${gd}`;
+      return `${'AB'[i]} ${o.call.hit ? 'HIT' : 'DRAW'}: ${what} · ${verdict}`;
+    };
+    if (g.choice) g.choice.forEach((o, i) => { o.payoff = payoff(o, i); if (params.get('ly')) o.labelAt = [24, Number(params.get('ly')) + i * 66]; });
+    g.camTarget = { cx: Number(params.get('cx') || SHEET.teeX - 0.8), scale: Number(params.get('scale') || 150), cy: Number(params.get('cy') || 0) };
+    const score = `${m.totals[0]}–${m.totals[1]}`;
+    if (g.choice) g.banner = { text: 'THE CALL', colour: '#fff6d8', caption: `LAST STONE, ${score}: A DRAW OR B HIT?`, t: 0 };
+    const hit = g.choice && g.choice.find((o) => o.call.hit);
+    if (params.get('play') === 'hit' && hit) {
+      // Picture 3: the hit from the call, thrown as the skip played it out, run to rest and scored
+      const goldsIn = m.sheet.stones.filter((s) => s.inPlay && s.team !== PLAYER).map((s) => s.id);
+      g.choice = null; g.autoplay = false;
+      throwStone(g, PLAYER, hit.shot);
+      while (g.phase === 'running') runSteps(g, 2400, false);
+      m.sheet.moving = false;
+      const struck = g.hitsThisShot.slice();
+      const out = m.sheet.stones.filter((s) => goldsIn.includes(s.id) && !s.inPlay);
+      nextStone(g);
+      const r = g.endResult;
+      const before = m.totals.slice();
+      finishEnd(g);
+      g.hitsThisShot = struck;
+      g.hitFlash = [];
+      g.endResult = r; g.showMeasure = params.get('measure') === '1';
+      g.camTarget = { cx: Number(params.get('hcx') || SHEET.teeX - 0.9), scale: Number(params.get('hscale') || 140), cy: Number(params.get('hcy') || 0.1) };
+      m.hammer = PLAYER;
+      const w = m.over ? m.winner : null;
+      if (w != null) { g.celebrate = { team: w }; crowdReact(1); }
+      const word = out.length >= 2 ? 'DOUBLE' : 'TAKE-OUT';
+      const now = `${m.totals[0]}–${m.totals[1]}`;
+      g.banner = { text: word, colour: '#ff8a70', caption: `B HIT, ${word}: ${before[0]}–${before[1]} → ${now}${w === PLAYER ? ' RED WINS' : ''}`, t: 0 };
+    }
   } else if (shot === 'shade') {
     // The idea, once: at the start of a late end the quarry's shadow lies over the house. The same
     // button draw that stops on the button on end 1's sunlit ice, thrown on this ice, curls on.

@@ -168,7 +168,8 @@ export function drawPaths(g, cam, stones, focusId, struckIds = []) {
     if (struckIds.includes(st.id) && !focus) {
       // A stone knocked on this shot: its path from the hit drawn bold in its own colour.
       const pts = st.trail.slice(st.struckAt || 0);
-      g.strokeStyle = col.main; g.lineWidth = 4; g.setLineDash([9, 5]);
+      // Bolder when the camera is close (house cam pictures), so the hit reads small
+      g.strokeStyle = col.main; g.lineWidth = Math.max(4, cam.scale / 22); g.setLineDash([12, 6]);
       g.beginPath();
       pts.forEach((p, i) => { const [x, y] = toScreen(cam, p.x, p.y); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
       g.stroke(); g.setLineDash([]);
@@ -184,7 +185,7 @@ export function drawPaths(g, cam, stones, focusId, struckIds = []) {
       }
       g.strokeStyle = focus ? col.main : col.dark;
       g.globalAlpha = focus ? 0.95 : 0.18;
-      g.lineWidth = focus ? 3 : 1.4;
+      g.lineWidth = focus ? Math.max(3, cam.scale / 32) : 1.4;
       g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
       g.globalAlpha = 1;
     }
