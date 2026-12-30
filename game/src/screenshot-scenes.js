@@ -7,12 +7,14 @@ import { stoneSpeed } from './stone-slide-and-curl.js';
 import { teamToThrow } from './hammer-and-last-stone.js';
 import { createGame, beginMatch, throwStone, runSteps, nextStone, finishEnd, PLAYER, PLAYER_SKIP } from './play-the-end.js';
 import { throwWithError } from './opponent-plans-its-end.js';
-import { copySheet, runUntilRest, deliverStone } from './simulate-shot.js';
+import { copySheet, runUntilRest, deliverStone, restingPointAlone } from './simulate-shot.js';
+import { copyPolishMap } from './sweeping-bends-the-line.js';
+import { shadowDepth } from './quarry-shadow-on-the-ice.js';
 import { shotStone } from './score-the-end.js';
 import { bestDrawAndHit } from './skip-weighs-two-shots.js';
 import { leaves } from './render-skip-choice.js';
 import { crowdReact } from './render-quarry-ledge-and-crowd.js';
-import { planContext } from './play-the-end.js';
+import { planContext, planRivalCall } from './play-the-end.js';
 import { solveHit, solveDraw } from './shot-calls-and-weights.js';
 import { scoreTheEnd } from './score-the-end.js';
 
@@ -20,6 +22,7 @@ import { scoreTheEnd } from './score-the-end.js';
 function throwCalled(g) {
   const team = teamToThrow(g.match);
   const skip = team === PLAYER ? PLAYER_SKIP : g.rival;
+  planRivalCall(g);
   throwStone(g, team, throwWithError(g.calledShot, skip, g.rand));
 }
 
@@ -145,7 +148,7 @@ export function sceneFromUrl(params) {
     const hx = g.hitsThisShot.reduce((a, h) => a + h.x, 0) / Math.max(1, g.hitsThisShot.length);
     const hy = g.hitsThisShot.reduce((a, h) => a + h.y, 0) / Math.max(1, g.hitsThisShot.length);
     // The whole house, large, with the hit in it
-    g.camTarget = { cx: Math.max(SHEET.teeX - 1.4, Math.min(SHEET.teeX, hx - 0.3)), scale: Number(params.get('scale') || 125), cy: 0.12 };
+    g.camTarget = { cx: Math.max(SHEET.teeX - 1.4, Math.min(SHEET.teeX, hx - 0.3)), scale: Number(params.get('scale') || 150), cy: 0.12 };
     g.hitFlash = g.hitFlash.map((f, i) => ({ ...f, age: 0.12 + 0.05 * (g.hitFlash.length - 1 - i) }));
     g.banner = {
       text: `${word} TAKE-OUT`, colour: '#ffd25a',
@@ -175,6 +178,7 @@ export function sceneFromUrl(params) {
       if (st.inPlay && mine > theirs && (!best || Math.abs(d - 0.1) < Math.abs(best.d - 0.1))) best = { shot: s, d };
     }
     g.autoplay = false; // the stone runs exactly as tried: no brooms on the copy, none here
+    planRivalCall(g);
     throwStone(g, team, best ? best.shot : g.calledShot);
     while (g.phase === 'running') runSteps(g, 2400, false);
     g.match.sheet.moving = false;
@@ -187,10 +191,14 @@ export function sceneFromUrl(params) {
     crowdReact(1);
     g.hitFlash = [];
     g.houseCam = true;
-    g.camTarget = { cx: SHEET.teeX - 0.6, scale: Number(params.get('scale') || 116), cy: 0.22 };
+    g.camTarget = { cx: SHEET.teeX - 0.35, scale: Number(params.get('scale') || 150), cy: 0.18 };
     const won = last && last.team === w && r.team === w;
+    // The board keeps the hammer with the side that threw the last stone; the caption gives the
+    // score before that stone and after it.
+    m.hammer = last ? last.team : m.hammer;
+    const before = m.totals.map((t, i) => (i === r.team && !r.blank ? t - r.points : t));
     g.banner = { text: `${who} WINS`, colour: w === PLAYER ? '#ff8a70' : '#ffd25a',
-      caption: won ? `${who} WINS ${m.totals[w]}–${m.totals[1 - w]} WITH THE LAST STONE` : `${who} WINS THE BONSPIEL ${m.totals[w]}–${m.totals[1 - w]}`, t: 0 };
+      caption: won ? `HAMMER, LAST STONE: ${before[0]}–${before[1]} → ${m.totals[0]}–${m.totals[1]} ${who} WINS` : `${who} WINS THE BONSPIEL ${m.totals[w]}–${m.totals[1 - w]}`, t: 0 };
   } else if (shot === 'choice') {
     // A Red stone late in an end, with stones of both colours in the house and the shadow across
     // it: the skip's two best shots, a draw and a hit, played out with what each would leave.
@@ -209,8 +217,63 @@ export function sceneFromUrl(params) {
     g.hitFlash = [];
     g.thrown = null;
     g.houseCam = true;
-    g.camTarget = { cx: SHEET.teeX - 1.2, scale: 118, cy: -0.1 };
-    if (g.choice) g.banner = { text: 'THE CALL', colour: '#fff6d8', caption: 'YOUR CALL: A DRAW OR B HIT?', t: 0 };
+    const m = g.match;
+    const lastEnd = m.end >= m.ends + m.extraEnds;
+    // What each shot is worth on the board, from the count it leaves
+    const after = (count) => m.totals.map((t, i) => (!count.blank && count.team === i ? t + count.points : t));
+    const payoff = (o, i) => {
+      const [r, gd] = after(o.count);
+      const what = o.count.blank ? 'BLANK' : `${o.count.team === PLAYER ? 'RED' : 'GOLD'} ${o.count.points}`;
+      const verdict = !lastEnd ? `${r}–${gd}` : r > gd ? `WINS ${r}–${gd}` : r === gd ? `${r}–${gd}, EXTRA END` : `LOSES ${r}–${gd}`;
+      return `${'AB'[i]} ${o.call.hit ? 'HIT' : 'DRAW'}: ${what} · ${verdict}`;
+    };
+    if (g.choice) g.choice.forEach((o, i) => { o.payoff = payoff(o, i); if (params.get('ly')) o.labelAt = [24, Number(params.get('ly')) + i * 66]; });
+    g.camTarget = { cx: Number(params.get('cx') || SHEET.teeX - 0.8), scale: Number(params.get('scale') || 150), cy: Number(params.get('cy') || 0) };
+    const score = `${m.totals[0]}–${m.totals[1]}`;
+    if (g.choice) g.banner = { text: 'THE CALL', colour: '#fff6d8', caption: `LAST STONE, ${score}: A DRAW OR B HIT?`, t: 0 };
+    const hit = g.choice && g.choice.find((o) => o.call.hit);
+    if (params.get('play') === 'hit' && hit) {
+      // Picture 3: the hit from the call, thrown as the skip played it out, run to rest and scored
+      const goldsIn = m.sheet.stones.filter((s) => s.inPlay && s.team !== PLAYER).map((s) => s.id);
+      g.choice = null; g.autoplay = false;
+      throwStone(g, PLAYER, hit.shot);
+      while (g.phase === 'running') runSteps(g, 2400, false);
+      m.sheet.moving = false;
+      const struck = g.hitsThisShot.slice();
+      const out = m.sheet.stones.filter((s) => goldsIn.includes(s.id) && !s.inPlay);
+      nextStone(g);
+      const r = g.endResult;
+      const before = m.totals.slice();
+      finishEnd(g);
+      g.hitsThisShot = struck;
+      g.hitFlash = [];
+      g.endResult = r; g.showMeasure = params.get('measure') === '1';
+      g.camTarget = { cx: Number(params.get('hcx') || SHEET.teeX - 0.9), scale: Number(params.get('hscale') || 140), cy: Number(params.get('hcy') || 0.1) };
+      m.hammer = PLAYER;
+      const w = m.over ? m.winner : null;
+      if (w != null) { g.celebrate = { team: w }; crowdReact(1); }
+      const word = out.length >= 2 ? 'DOUBLE' : 'TAKE-OUT';
+      const now = `${m.totals[0]}–${m.totals[1]}`;
+      g.banner = { text: word, colour: '#ff8a70', caption: `B HIT, ${word}: ${before[0]}–${before[1]} → ${now}${w === PLAYER ? ' RED WINS' : ''}`, t: 0 };
+    }
+  } else if (shot === 'shade') {
+    // The idea, once: at the start of a late end the quarry's shadow lies over the house. The same
+    // button draw that stops on the button on end 1's sunlit ice, thrown on this ice, curls on.
+    playToEnd(g, Number(params.get('end') || 5));
+    const m = g.match;
+    m.sheet.polish.shade = shadowDepth(m.end - 1, 0, m.ends);
+    const sunIce = copyPolishMap(m.sheet.polish); sunIce.shade = shadowDepth(0, 0, m.ends);
+    const spin = Number(params.get('spin') || 1);
+    const throwIt = solveDraw(sunIce, { x: SHEET.teeX + Number(params.get('dx') || 0), y: Number(params.get('dy') || 0) }, spin);
+    const sun = restingPointAlone(sunIce, throwIt);
+    const shade = restingPointAlone(m.sheet.polish, throwIt);
+    const gap = Math.hypot(shade.x - sun.x, shade.y - sun.y);
+    g.sunShade = { sun, shade, gap };
+    g.phase = 'between'; g.thrown = null; g.hitFlash = [];
+    g.houseCam = true;
+    // Close on the two resting points, so the gap reads in a small picture
+    g.camTarget = { cx: Number(params.get('cx') || (sun.x + shade.x) / 2 - 1.1), scale: Number(params.get('scale') || 230), cy: Number(params.get('cy') || (sun.y + shade.y) / 2 + 0.35) };
+    g.banner = { text: 'THE SHADOW', colour: '#9cc4ff', caption: `SAME THROW: IN SHADE IT CURLS ${gap.toFixed(1)} M ON`, t: 0 };
   } else if (shot === 'end') {
     playToEnd(g, Number(params.get('end') || 3));
     while (g.phase !== 'endScore') playOneStone(g);

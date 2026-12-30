@@ -7,11 +7,15 @@ import { copySheet, deliverStone, runUntilRest } from './simulate-shot.js';
 import { applyDeliveryRules, snapshotStones, FREE_GUARD_ZONE_STONES } from './rules-hog-backline-free-guard-zone.js';
 import { scoreTheEnd } from './score-the-end.js';
 import { solveDraw, solveHit, SHOT_CALLS, weightName } from './shot-calls-and-weights.js';
+import { seededRandom } from './seeded-random.js';
 
 export const RIVAL_SKIPS = [
-  { name: 'Gunnar Holm', style: 'Hitter', motto: 'Clear the house, take one.', hitBonus: 0.22, guardBonus: -0.1, drawBonus: 0, speedSigma: 0.028, lineSigma: 0.0016 },
-  { name: 'Wren Ashby', style: 'Finesse', motto: 'Freeze, tap, steal.', hitBonus: -0.05, guardBonus: 0.05, drawBonus: 0.16, speedSigma: 0.022, lineSigma: 0.0014 },
-  { name: 'Ox Mallory', style: 'Guard wall', motto: 'Guards up, come around.', hitBonus: -0.08, guardBonus: 0.3, drawBonus: 0.06, speedSigma: 0.03, lineSigma: 0.0018 },
+  // A ladder: a loose thrower who misreads the house, a steady club skip, and a sharp skip with an
+  // accurate thrower who also plans the other side's answer (lookahead: its best 4 calls).
+  // Measured by work/tests/ladder-sim.mjs, a player taking every call: wins 7/8, 5/8, 0/8.
+  { name: 'Gunnar Holm', level: 'Newcomer', style: 'Hitter', motto: 'Clear the house, take one.', hitBonus: 0.22, guardBonus: -0.1, drawBonus: 0, speedSigma: 0.042, lineSigma: 0.0026, misread: 0.3 },
+  { name: 'Wren Ashby', level: 'Club', style: 'Finesse', motto: 'Freeze, tap, steal.', hitBonus: -0.05, guardBonus: 0.05, drawBonus: 0.16, speedSigma: 0.016, lineSigma: 0.001, lookahead: 2, misread: 0.25 },
+  { name: 'Ox Mallory', level: 'Hard', style: 'Guard wall', motto: 'Guards up, come around.', hitBonus: -0.08, guardBonus: 0.3, drawBonus: 0.06, speedSigma: 0.01, lineSigma: 0.0006, lookahead: 4 },
 ];
 
 const HAMMER_VALUE = 0.75;
@@ -114,6 +118,7 @@ export function planNextShot(sheet, ctx) {
   const { team, skip, rand } = ctx;
   const calls = candidateShots(sheet, team, ctx.thrownBefore);
   let best = null;
+  const ranked = [];
   const samples = 3;
   for (const call of calls) {
     const shot = aimCall(sheet, call);
@@ -127,11 +132,37 @@ export function planNextShot(sheet, ctx) {
     let value = total / samples;
     if (call.hit) value += skip.hitBonus * 0.5;
     else if (call.kind === 'draw' || call.kind === 'freeze') value += skip.drawBonus * 0.5;
-    value += (rand() - 0.5) * 0.02; // break ties the same way on the same seed
+    // Break ties the same way on the same seed; a newcomer skip also misreads the house a little.
+    value += (rand() - 0.5) * (0.02 + (skip.misread || 0));
+    ranked.push({ call, shot, value });
     if (!best || value > best.value) best = { call, shot, value };
   }
+  // The hard skip looks one stone further: for its best few calls, the other side's best answer.
+  if (skip.lookahead && ctx.stonesLeftTheirs > 0) best = lookAhead(sheet, ctx, ranked, skip.lookahead) || best;
   best.tried = calls.length;
   best.weightName = weightName(best.shot.speed);
+  return best;
+}
+
+/**
+ * One stone deeper: play each of the `n` best calls, let the other side plan its best answer on
+ * the result (as this skip would play it), and keep the call that is still best after that answer.
+ */
+function lookAhead(sheet, ctx, ranked, n) {
+  const { team, skip } = ctx;
+  const answerRand = seededRandom(97 + ctx.thrownBefore);
+  let best = null;
+  for (const c of ranked.sort((a, b) => b.value - a.value).slice(0, n)) {
+    const after = tryShot(sheet, team, ctx.number, c.shot, ctx.thrownBefore);
+    const reply = planNextShot(after, {
+      team: 1 - team, number: Math.floor((ctx.thrownBefore + 1) / 2) + 1, hasHammer: !ctx.hasHammer,
+      stonesLeftMine: ctx.stonesLeftTheirs, stonesLeftTheirs: ctx.stonesLeftMine - 1,
+      thrownBefore: ctx.thrownBefore + 1, skip: { ...skip, lookahead: 0, misread: 0 }, rand: answerRand,
+    });
+    const answered = tryShot(after, 1 - team, ctx.number, reply.shot, ctx.thrownBefore + 1);
+    const value = judgePosition(answered.stones, team, ctx.hasHammer, ctx.stonesLeftMine - 1, ctx.stonesLeftTheirs - 1, skip) * 0.7 + c.value * 0.3;
+    if (!best || value > best.value) best = { call: c.call, shot: c.shot, value };
+  }
   return best;
 }
 

@@ -47,17 +47,28 @@ export function freeLabelSpot(g, cam, stones, x, y, w, h, avoidHouse, placed = [
   for (const [dx, dy] of tries) {
     const lx = x + dx; const ly = y + dy;
     const top = ly - h + 2;
-    if (lx < v.x + 8 || lx + w > v.x + v.w - 8 || top < v.y + LAYOUT.ledge + 8 || ly + 16 > v.y + v.h) continue;
+    if (lx < v.x + 8 || lx + w > v.x + v.w - 8 || top < v.y + LAYOUT.ledge + 8 || ly + 24 > v.y + v.h) continue;
     if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, s.rad ? s.rad * cam.scale : r); })) continue;
     if (avoidHouse && rectHitsCircle(lx, top, w, h + 8, hx, hy, hr)) continue;
     if (placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 12 > p.y)) continue;
     placed.push({ x: lx, y: top, w, h: h + 8 });
     return [lx, ly];
   }
-  // Nothing fitted: take the first spot, pulled inside the frame
-  const fx = Math.max(v.x + 8, Math.min(v.x + v.w - w - 8, x + tries[0][0]));
-  const fy = Math.max(v.y + LAYOUT.ledge + h + 8, Math.min(v.y + v.h - 16, y + tries[0][1]));
-  placed.push({ x: fx, y: fy - h, w, h: h + 8 });
+  // Nothing near fitted: search the whole view for the nearest spot that covers no stone, no
+  // other label and stays a clear margin inside the frame.
+  let best = null;
+  for (let ly = v.y + LAYOUT.ledge + h + 10; ly + 24 <= v.y + v.h; ly += 10) {
+    for (let lx = v.x + 10; lx + w + 10 <= v.x + v.w; lx += 14) {
+      const top = ly - h + 2;
+      if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, r); })) continue;
+      if (placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 12 > p.y)) continue;
+      const d = Math.hypot(lx - x, ly - y);
+      if (!best || d < best.d) best = { lx, ly, d };
+    }
+  }
+  const fx = best ? best.lx : Math.max(v.x + 8, Math.min(v.x + v.w - w - 8, x + tries[0][0]));
+  const fy = best ? best.ly : Math.max(v.y + LAYOUT.ledge + h + 8, Math.min(v.y + v.h - 24, y + tries[0][1]));
+  placed.push({ x: fx, y: fy - h + 2, w, h: h + 8 });
   return [fx, fy];
 }
 
@@ -67,6 +78,40 @@ export function drawCalledLine(g, cam, predicted, team) {
   const [x, y] = toScreen(cam, predicted.x, predicted.y);
   g.strokeStyle = TEAM_COLOURS[team].main; g.lineWidth = 3;
   g.beginPath(); g.arc(x, y, STONE_RADIUS * cam.scale + 5, 0, Math.PI * 2); g.stroke();
+}
+
+/**
+ * The game's idea, shown once: the same throw on the ice of end 1 (in sun) and of now (in the
+ * quarry's shadow), both played by the physics, each ending in a ghost stone, the gap taped.
+ */
+export function drawSunAgainstShade(g, cam, sun, shade, gap) {
+  const r = STONE_RADIUS * cam.scale;
+  for (const [line, colour, dash, name] of [[sun, '#e08a1e', [14, 9], 'SUN'], [shade, '#1f5fb8', null, 'SHADE']]) {
+    polyline(g, cam, line.path, 'rgba(255,255,255,0.9)', 12, dash);
+    polyline(g, cam, line.path, colour, 8, dash);
+    const [x, y] = toScreen(cam, line.x, line.y);
+    g.fillStyle = colour; g.globalAlpha = 0.35;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1; g.strokeStyle = colour; g.lineWidth = 5;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    const up = name === 'SUN' ? line.y <= shade.y : line.y < sun.y;
+    tag(g, x + r + 12, y + (up ? -r - 8 : r + 34), name, colour, '#fff', 34);
+  }
+  const [ax, ay] = toScreen(cam, sun.x, sun.y);
+  const [bx, by] = toScreen(cam, shade.x, shade.y);
+  g.strokeStyle = '#111'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  tag(g, Math.min(ax, bx) - 250, (ay + by) / 2 + 14, `+${gap.toFixed(2)} m`, '#fff6d8', '#111', 40);
+}
+
+/** The skip's suggested line, faint, while the player aims somewhere else; C takes it back. */
+export function drawSuggestedLine(g, cam, line, label) {
+  polyline(g, cam, line.path, 'rgba(176,120,20,0.6)', 3, [4, 7]);
+  const [x, y] = toScreen(cam, line.x, line.y);
+  g.strokeStyle = 'rgba(176,120,20,0.75)'; g.lineWidth = 2.5; g.setLineDash([4, 4]);
+  g.beginPath(); g.arc(x, y, STONE_RADIUS * cam.scale + 5, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([]);
+  tag(g, x, y - STONE_RADIUS * cam.scale - 24, `C: skip's call · ${label}`, 'rgba(255,214,90,0.85)', '#2a1e08', 14);
 }
 
 /**
@@ -197,14 +242,16 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allSto
 export function drawBanner(g, text, colour, sub, caption) {
   const v = LAYOUT.view;
   if (LAYOUT.houseCam && caption) {
-    // House cam: one caption, large, so it still reads when the picture is shown small
-    g.font = '900 46px system-ui, sans-serif';
+    // House cam: one caption, as large as fits (up to 66 px), so it reads when shown small
+    let size = 66;
+    do { g.font = `900 ${size}px system-ui, sans-serif`; size -= 2; } while (g.measureText(caption).width > v.w - 84 && size > 30);
+    size += 2;
     const w = g.measureText(caption).width + 48;
-    g.fillStyle = 'rgba(15,12,10,0.86)';
-    const top = v.y + LAYOUT.ledge + 10;
-    g.beginPath(); g.roundRect(v.x + 18, top, w, 66, 10); g.fill();
+    g.fillStyle = 'rgba(15,12,10,0.88)';
+    const top = v.y + 12;
+    g.beginPath(); g.roundRect(v.x + 18, top, w, size + 26, 10); g.fill();
     g.fillStyle = colour; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.fillText(caption, v.x + 42, top + 50);
+    g.fillText(caption, v.x + 42, top + size + 6);
     return;
   }
   g.font = '700 15px system-ui, sans-serif';

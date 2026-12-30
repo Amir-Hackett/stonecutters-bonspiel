@@ -13,15 +13,29 @@ import { scoreTheEnd, shotStone } from './score-the-end.js';
 import { newMatch, teamToThrow, stoneNumberFor, stonesLeft, closeEnd, endIsComplete, isLastStone } from './hammer-and-last-stone.js';
 import { planNextShot, throwWithError, RIVAL_SKIPS, planForTheEnd, shortPlan, describeCall } from './opponent-plans-its-end.js';
 import { weightName, WEIGHT_MIN, WEIGHT_MAX } from './shot-calls-and-weights.js';
-import { makeCamera } from './camera-and-layout.js';
+import { makeCamera, menuCardAt } from './camera-and-layout.js';
+import { LAST_STONE_PROBLEMS, problemMatch, problemSolved, targetText } from './last-stone-problems.js';
 import { seededRandom } from './seeded-random.js';
 
 export const PLAYER = 0;
 export const RIVAL = 1;
 export const PLAYER_SKIP = { name: 'Your skip', style: 'Balanced', hitBonus: 0, guardBonus: 0.05, drawBonus: 0.04, speedSigma: 0.03, lineSigma: 0.0016 };
-const SLIDE_SECONDS = 1.1;   // the delivery marker crosses the whole bar in this time
+export const SLIDE_SECONDS = 1.6; // the delivery marker crosses the whole bar in this time
 const SLIDE_SPAN = 0.5;      // the bar spans the called weight ± 0.25 m/s
-const TIME_SCALE = 2.2;      // the stone runs 2.2x real time; F runs it faster
+const TIME_SCALE = 2.2;      // the stone runs 2.2x real time near the house; F runs it faster
+const RUN_UP_SCALE = 3.4;    // your stone on its way down the sheet, before the far hog line
+const RIVAL_RUN_UP_SCALE = 5; // the rival's stone on its way down: nothing for you to do yet
+const RIVAL_CALL_SECONDS = 0.8; // the rival skip's pause to call the shot
+const SETTLE_SECONDS = 0.6;     // the pause on stones at rest before the next one
+
+/** How fast the stone runs now: quick down the sheet, real enough to watch near the house. */
+function runScale(g) {
+  if (g.fast) return 6;
+  const st = g.thrown;
+  const runUp = st && st.x < SHEET.farHogX - 1 && !g.hitsThisShot.length;
+  if (!runUp) return TIME_SCALE;
+  return st.team === PLAYER ? RUN_UP_SCALE : RIVAL_RUN_UP_SCALE;
+}
 export const VIEW_SCALE = 106; // px per metre while aiming and running
 export const VIEW_CX = 34.2;   // the camera's rest point: far hog line to back line in view
 export const HOUSE_SCALE = 128; // px per metre when the camera settles on the house
@@ -82,7 +96,45 @@ export function startTurn(g) {
   g.houseBefore = shotStone(m.sheet.stones);
   // The sun is lower for every stone: the quarry's shadow reaches farther across the sheet
   m.sheet.polish.shade = shadowDepth(m.end - 1, m.stoneInEnd, m.ends);
-  const plan = planNextShot(m.sheet, planContext(g, team, team === PLAYER ? PLAYER_SKIP : g.rival));
+  g.banner = isLastStone(m) ? { text: 'LAST STONE', colour: '#ffd25a', sub: `${team === PLAYER ? 'You have' : `${g.rival.name} has`} the hammer`, t: 0 } : null;
+  if (team === PLAYER) {
+    takePlan(g, planNextShot(m.sheet, planContext(g, team, PLAYER_SKIP)));
+  } else {
+    // The rival plans a frame later, so "calling the shot" is on screen while it thinks
+    g.phase = 'rivalAim';
+    g.timer = 0;
+    g.calledShot = null;
+    g.callLabel = `${g.rival.name} is calling…`;
+  }
+}
+
+/**
+ * A last-stone problem: the position on the ice, your hammer and one stone, the target on the
+ * banner. No skip's call here: the shot is yours to find.
+ */
+export function startProblem(g, i) {
+  const n = LAST_STONE_PROBLEMS.length;
+  const index = ((i % n) + n) % n;
+  const p = LAST_STONE_PROBLEMS[index];
+  Object.assign(g, { problem: { index, solved: null }, match: problemMatch(p), stamina: 1, endResult: null, choice: null, celebrate: null, showMeasure: false });
+  startTurn(g);
+  g.suggestion = null; g.suggestionLine = null;
+  // The broom starts on the centre line at draw weight, not on the planner's answer
+  g.aim = { x: SHEET.teeX, y: 0 }; g.calledSpeed = 2.16; g.spin = 1;
+  updatePrediction(g);
+  g.callLabel = targetText(p, true); // the shot panel's big line: the short form
+  g.banner = { text: `PROBLEM ${index + 1} OF ${n}: ${p.title.toUpperCase()}`, colour: '#ffd25a', sub: `${targetText(p)}. ${p.story}`, t: 0 };
+}
+
+/** The rival skip calls its shot (once the "calling" frame is on screen). */
+export function planRivalCall(g) {
+  if (g.phase === 'rivalAim' && !g.calledShot) takePlan(g, planNextShot(g.match.sheet, planContext(g, RIVAL, g.rival)));
+}
+
+/** Put a planned call on the ice: the broom, the weight, the turn and the called line. */
+function takePlan(g, plan) {
+  const m = g.match;
+  const team = teamToThrow(m);
   g.call = plan.call;
   g.calledShot = plan.shot;
   g.callLabel = describeCall(plan.call);
@@ -90,13 +142,11 @@ export function startTurn(g) {
   g.calledSpeed = plan.shot.speed;
   g.spin = plan.shot.spin;
   g.userChanged = false;
-  g.banner = isLastStone(m) ? { text: 'LAST STONE', colour: '#ffd25a', sub: `${team === PLAYER ? 'You have' : `${g.rival.name} has`} the hammer`, t: 0 } : null;
   if (team === PLAYER) {
     g.phase = 'aim';
     g.suggestion = plan;
-  } else {
-    g.phase = 'rivalAim';
-    g.timer = 0;
+    // The skip's line stays on the ice, faint, while the player aims elsewhere
+    g.suggestionLine = restingPointAlone(m.sheet.polish, plan.shot);
   }
   updatePrediction(g);
 }
@@ -217,6 +267,15 @@ export function nextStone(g) {
     g.banner = r.blank
       ? { text: 'BLANK END', colour: '#efe6cf', sub: `No stone in the house: the hammer stays`, t: 0 }
       : { text: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points}`, colour: r.team === PLAYER ? '#ff8a70' : '#ffe28a', sub: `${r.points} stone${r.points > 1 ? 's' : ''} closer than the other side's best · hammer to ${r.team === PLAYER ? 'Gold' : 'Red'}`, caption: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points} · HAMMER TO ${r.team === PLAYER ? 'GOLD' : 'RED'}`, t: 0 };
+    if (g.problem) {
+      const p = LAST_STONE_PROBLEMS[g.problem.index];
+      const solved = problemSolved(p, r);
+      g.problem.solved = solved;
+      const what = r.blank ? 'a blank end' : `${r.team === PLAYER ? 'Red' : 'Gold'} ${r.team === PLAYER ? 'scores' : 'steals'} ${r.points}`;
+      g.banner = solved
+        ? { text: `SOLVED: ${what.toUpperCase()}`, colour: '#9be28a', sub: `${p.title}: done · Enter for the next problem`, t: 0 }
+        : { text: `NOT THIS TIME: ${what.toUpperCase()}`, colour: '#ff8a70', sub: `${targetText(p)} · Enter to try again · N for the next problem`, t: 0 };
+    }
     g.events.push({ type: 'endScored', result: r });
   } else {
     startTurn(g);
@@ -225,6 +284,7 @@ export function nextStone(g) {
 
 /** The end has been shown: put it on the board and pass the hammer. */
 export function finishEnd(g) {
+  if (g.problem) { startProblem(g, g.problem.index + (g.problem.solved ? 1 : 0)); return; }
   const m = g.match;
   closeEnd(m, g.endResult);
   g.stamina = 1;
@@ -246,16 +306,23 @@ export function gameAction(g, a) {
   if (a.type === 'sweep') { g.sweepHeld = a.on; return; }
   if (a.type === 'houseCam') { g.houseCam = !g.houseCam; return; }
   if (a.type === 'details') { g.showDetails = !g.showDetails; return; }
+  if (a.type === 'menu' && g.phase !== 'menu') { Object.assign(g, createGame(g.opts), { firstInput: true }); return; }
+  if (a.type === 'nextProblem' && g.problem && g.phase !== 'running' && g.phase !== 'slide') { startProblem(g, g.problem.index + 1); return; }
   if (a.type === 'compare' && g.phase === 'aim') {
     g.choice = g.choice ? null : bestDrawAndHit(g.match.sheet, planContext(g, PLAYER, PLAYER_SKIP));
     return;
   }
   if (g.phase === 'menu') {
-    if (a.type === 'menuPick') {
-      if (a.value <= 3) g.opts.rival = a.value - 1;
-      else g.opts.ends = g.opts.ends === 8 ? 2 : g.opts.ends + 2;
+    // A click on a card picks it, as its number key does; a click anywhere else starts.
+    const card = a.type === 'slideStart' && a.px != null ? menuCardAt(a.px, a.py) : null;
+    const pick = a.type === 'menuPick' ? a.value : card ? (card.rival != null ? card.rival + 1 : card.ends ? 4 : 5) : 0;
+    if (pick) {
+      if (pick <= 3) g.opts.rival = pick - 1;
+      else if (pick === 4) g.opts.ends = g.opts.ends === 8 ? 2 : g.opts.ends + 2;
       Object.assign(g, createGame(g.opts), { firstInput: true });
       g.events.push({ type: 'tick' });
+      if (pick === 5) startProblem(g, 0);
+      return;
     }
     if (a.type === 'continue' || a.type === 'slideStart') beginMatch(g);
     return;
@@ -306,9 +373,10 @@ export function updateGame(g, dt, releaseNow) {
     }
   } else if (g.phase === 'rivalAim') {
     g.timer += dt;
-    if (g.timer > 1.4) throwStone(g, RIVAL, throwWithError(g.calledShot, g.rival, g.rand));
+    if (!g.calledShot && g.timer > 0.03) planRivalCall(g);
+    else if (g.calledShot && g.timer > RIVAL_CALL_SECONDS) throwStone(g, RIVAL, throwWithError(g.calledShot, g.rival, g.rand));
   } else if (g.phase === 'running') {
-    g.stepCarry += dt * 240 * (g.fast ? 6 : TIME_SCALE);
+    g.stepCarry += dt * 240 * runScale(g);
     const n = Math.floor(g.stepCarry);
     g.stepCarry -= n;
     runSteps(g, n, g.sweepHeld);
@@ -318,7 +386,7 @@ export function updateGame(g, dt, releaseNow) {
     }
   } else if (g.phase === 'settled') {
     g.timer += dt;
-    if (g.timer > (g.ruleNote ? 1.8 : 0.9)) nextStone(g);
+    if (g.timer > (g.ruleNote ? 1.8 : SETTLE_SECONDS)) nextStone(g);
   } else if (g.phase === 'endScore') {
     g.timer += dt;
   }
