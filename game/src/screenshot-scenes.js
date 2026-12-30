@@ -55,7 +55,8 @@ export function sceneFromUrl(params) {
     throwStone(g, PLAYER, { ...g.calledShot, speed: g.calledShot.speed - Number(params.get('light') || 0.1) });
     g.autoplay = false;
     while (g.phase === 'running' && g.thrown.x < Number(params.get('at') || 33.2)) runSteps(g, 1, g.thrown.x > Number(params.get('from') || 26));
-    g.camTarget = { cx: 34.0, scale: 106 };
+    // A third closer than the play view: the stone, its brooms and the house fill the picture
+    g.camTarget = { cx: Number(params.get('cx') || 35.0), scale: Number(params.get('scale') || 140), cy: Number(params.get('cy') || 0) };
   } else if (shot === 'takeout') {
     playToEnd(g, 2);
     // Find a Red take-out on the Gold stone that is shot: the hit that changes the count.

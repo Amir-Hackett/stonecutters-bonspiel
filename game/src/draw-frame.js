@@ -4,7 +4,8 @@
 import { W, H, LAYOUT, easeCamera, toScreen, setHouseCam } from './camera-and-layout.js';
 import { drawQuarry, drawDuskLight } from './render-quarry-rink.js';
 import { drawQuarryLedge, drawLedgeShadowsOnIce } from './render-quarry-ledge-and-crowd.js';
-import { drawQuarryShadow } from './render-quarry-shadow.js';
+import { drawQuarryShadow, drawStoneSunlight, drawStoneGlints, duskOf } from './render-quarry-shadow.js';
+import { STONE_RADIUS } from './sheet-geometry.js';
 import { drawSheet, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
 import { drawSweepers, drawSkip, sweeperSpots } from './render-sweepers.js';
 import { drawClubScoreboard } from './render-club-scoreboard.js';
@@ -88,9 +89,11 @@ export function drawFrame(ctx, g, dt) {
   ctx.save();
   clipToView(ctx);
   drawSheet(ctx, cam);
-  drawQuarryShadow(ctx, cam, g.match.sheet.polish.shade);
+  const shade = g.match.sheet.polish.shade;
+  drawQuarryShadow(ctx, cam, shade, t);
   drawLedgeShadowsOnIce(ctx, cam);
-  drawDuskLight(ctx, cam);
+  drawDuskLight(ctx, cam, duskOf(shade));
+  drawStoneSunlight(ctx, cam, g.match.sheet.stones, shade, STONE_RADIUS);
   const stones = g.match.sheet.stones;
   drawPaths(ctx, cam, stones, g.thrown && g.thrown.id, g.hitsThisShot.map((h) => h.b).concat(g.hitsThisShot.map((h) => h.a)));
   if (g.phase === 'aim' || g.phase === 'slide' || g.phase === 'rivalAim') {
@@ -105,6 +108,7 @@ export function drawFrame(ctx, g, dt) {
     if (!st.inPlay) continue;
     drawStone(ctx, cam, st, { number: true });
   }
+  drawStoneGlints(ctx, cam, stones, shade, STONE_RADIUS);
   if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true, stones);
   if (g.choice && (g.phase === 'aim' || g.frozen)) drawSkipChoice(ctx, cam, g.choice, stones);
   if (brooms) drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
