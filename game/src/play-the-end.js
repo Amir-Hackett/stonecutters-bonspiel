@@ -21,7 +21,20 @@ export const RIVAL = 1;
 export const PLAYER_SKIP = { name: 'Your skip', style: 'Balanced', hitBonus: 0, guardBonus: 0.05, drawBonus: 0.04, speedSigma: 0.03, lineSigma: 0.0016 };
 const SLIDE_SECONDS = 1.1;   // the delivery marker crosses the whole bar in this time
 const SLIDE_SPAN = 0.5;      // the bar spans the called weight ± 0.25 m/s
-const TIME_SCALE = 2.2;      // the stone runs 2.2x real time; F runs it faster
+const TIME_SCALE = 2.2;      // the stone runs 2.2x real time near the house; F runs it faster
+const RUN_UP_SCALE = 3.4;    // your stone on its way down the sheet, before the far hog line
+const RIVAL_RUN_UP_SCALE = 5; // the rival's stone on its way down: nothing for you to do yet
+const RIVAL_CALL_SECONDS = 0.8; // the rival skip's pause to call the shot
+const SETTLE_SECONDS = 0.6;     // the pause on stones at rest before the next one
+
+/** How fast the stone runs now: quick down the sheet, real enough to watch near the house. */
+function runScale(g) {
+  if (g.fast) return 6;
+  const st = g.thrown;
+  const runUp = st && st.x < SHEET.farHogX - 1 && !g.hitsThisShot.length;
+  if (!runUp) return TIME_SCALE;
+  return st.team === PLAYER ? RUN_UP_SCALE : RIVAL_RUN_UP_SCALE;
+}
 export const VIEW_SCALE = 106; // px per metre while aiming and running
 export const VIEW_CX = 34.2;   // the camera's rest point: far hog line to back line in view
 export const HOUSE_SCALE = 128; // px per metre when the camera settles on the house
@@ -82,7 +95,27 @@ export function startTurn(g) {
   g.houseBefore = shotStone(m.sheet.stones);
   // The sun is lower for every stone: the quarry's shadow reaches farther across the sheet
   m.sheet.polish.shade = shadowDepth(m.end - 1, m.stoneInEnd, m.ends);
-  const plan = planNextShot(m.sheet, planContext(g, team, team === PLAYER ? PLAYER_SKIP : g.rival));
+  g.banner = isLastStone(m) ? { text: 'LAST STONE', colour: '#ffd25a', sub: `${team === PLAYER ? 'You have' : `${g.rival.name} has`} the hammer`, t: 0 } : null;
+  if (team === PLAYER) {
+    takePlan(g, planNextShot(m.sheet, planContext(g, team, PLAYER_SKIP)));
+  } else {
+    // The rival plans a frame later, so "calling the shot" is on screen while it thinks
+    g.phase = 'rivalAim';
+    g.timer = 0;
+    g.calledShot = null;
+    g.callLabel = `${g.rival.name} is calling…`;
+  }
+}
+
+/** The rival skip calls its shot (once the "calling" frame is on screen). */
+export function planRivalCall(g) {
+  if (g.phase === 'rivalAim' && !g.calledShot) takePlan(g, planNextShot(g.match.sheet, planContext(g, RIVAL, g.rival)));
+}
+
+/** Put a planned call on the ice: the broom, the weight, the turn and the called line. */
+function takePlan(g, plan) {
+  const m = g.match;
+  const team = teamToThrow(m);
   g.call = plan.call;
   g.calledShot = plan.shot;
   g.callLabel = describeCall(plan.call);
@@ -90,15 +123,11 @@ export function startTurn(g) {
   g.calledSpeed = plan.shot.speed;
   g.spin = plan.shot.spin;
   g.userChanged = false;
-  g.banner = isLastStone(m) ? { text: 'LAST STONE', colour: '#ffd25a', sub: `${team === PLAYER ? 'You have' : `${g.rival.name} has`} the hammer`, t: 0 } : null;
   if (team === PLAYER) {
     g.phase = 'aim';
     g.suggestion = plan;
     // The skip's line stays on the ice, faint, while the player aims elsewhere
     g.suggestionLine = restingPointAlone(m.sheet.polish, plan.shot);
-  } else {
-    g.phase = 'rivalAim';
-    g.timer = 0;
   }
   updatePrediction(g);
 }
@@ -312,9 +341,10 @@ export function updateGame(g, dt, releaseNow) {
     }
   } else if (g.phase === 'rivalAim') {
     g.timer += dt;
-    if (g.timer > 1.4) throwStone(g, RIVAL, throwWithError(g.calledShot, g.rival, g.rand));
+    if (!g.calledShot && g.timer > 0.03) planRivalCall(g);
+    else if (g.calledShot && g.timer > RIVAL_CALL_SECONDS) throwStone(g, RIVAL, throwWithError(g.calledShot, g.rival, g.rand));
   } else if (g.phase === 'running') {
-    g.stepCarry += dt * 240 * (g.fast ? 6 : TIME_SCALE);
+    g.stepCarry += dt * 240 * runScale(g);
     const n = Math.floor(g.stepCarry);
     g.stepCarry -= n;
     runSteps(g, n, g.sweepHeld);
@@ -324,7 +354,7 @@ export function updateGame(g, dt, releaseNow) {
     }
   } else if (g.phase === 'settled') {
     g.timer += dt;
-    if (g.timer > (g.ruleNote ? 1.8 : 0.9)) nextStone(g);
+    if (g.timer > (g.ruleNote ? 1.8 : SETTLE_SECONDS)) nextStone(g);
   } else if (g.phase === 'endScore') {
     g.timer += dt;
   }

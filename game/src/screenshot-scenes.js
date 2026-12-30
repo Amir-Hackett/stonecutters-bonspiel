@@ -12,7 +12,7 @@ import { shotStone } from './score-the-end.js';
 import { bestDrawAndHit } from './skip-weighs-two-shots.js';
 import { leaves } from './render-skip-choice.js';
 import { crowdReact } from './render-quarry-ledge-and-crowd.js';
-import { planContext } from './play-the-end.js';
+import { planContext, planRivalCall } from './play-the-end.js';
 import { solveHit, solveDraw } from './shot-calls-and-weights.js';
 import { scoreTheEnd } from './score-the-end.js';
 
@@ -20,6 +20,7 @@ import { scoreTheEnd } from './score-the-end.js';
 function throwCalled(g) {
   const team = teamToThrow(g.match);
   const skip = team === PLAYER ? PLAYER_SKIP : g.rival;
+  planRivalCall(g);
   throwStone(g, team, throwWithError(g.calledShot, skip, g.rand));
 }
 
@@ -175,6 +176,7 @@ export function sceneFromUrl(params) {
       if (st.inPlay && mine > theirs && (!best || Math.abs(d - 0.1) < Math.abs(best.d - 0.1))) best = { shot: s, d };
     }
     g.autoplay = false; // the stone runs exactly as tried: no brooms on the copy, none here
+    planRivalCall(g);
     throwStone(g, team, best ? best.shot : g.calledShot);
     while (g.phase === 'running') runSteps(g, 2400, false);
     g.match.sheet.moving = false;
