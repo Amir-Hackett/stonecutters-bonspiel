@@ -1,0 +1,112 @@
+// The two chalk slates under the sheet. Left: the shot being played: the call, the weight called
+// against the weight thrown, the turn, the stone's live speed and rotation, and what the sweeping
+// has done to it in metres. Right: the rival skip's face, style and plan, and the house count:
+// every stone in the house with its distance from the button, the counting stones marked.
+
+import { LAYOUT } from './camera-and-layout.js';
+import { TEAM_COLOURS } from './render-sheet-and-stones.js';
+
+function slate(g, r) {
+  g.fillStyle = '#5a3a22';
+  g.fillRect(r.x - 5, r.y - 5, r.w + 10, r.h + 10);
+  const grad = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+  grad.addColorStop(0, '#2b3533');
+  grad.addColorStop(1, '#1f2826');
+  g.fillStyle = grad;
+  g.fillRect(r.x, r.y, r.w, r.h);
+  g.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let i = 0; i < 6; i++) g.fillRect(r.x + 10 + i * 40, r.y + 8 + (i % 3) * 30, 60, 3);
+}
+
+function chalk(g, text, x, y, size, colour = '#eef0e6', weight = 700, align = 'left') {
+  g.font = `${weight} ${size}px system-ui, sans-serif`;
+  g.textAlign = align;
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = colour;
+  g.fillText(text, x, y);
+}
+
+/** A face drawn in chalk and colour: the mouth and brows follow `mood` from -1 (glum) to 1 (delighted). */
+export function drawSkipFace(g, x, y, r, team, mood, beard) {
+  const col = TEAM_COLOURS[team];
+  g.fillStyle = '#e8c4a0';
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = col.main; // knit cap
+  g.beginPath(); g.arc(x, y - r * 0.15, r * 1.02, Math.PI, 0); g.fill();
+  g.fillRect(x - r * 1.05, y - r * 0.25, r * 2.1, r * 0.3);
+  g.fillStyle = '#f2efe6';
+  g.beginPath(); g.arc(x, y - r * 1.15, r * 0.25, 0, Math.PI * 2); g.fill();
+  if (beard) {
+    g.fillStyle = '#8a5a3a';
+    g.beginPath(); g.arc(x, y + r * 0.35, r * 0.72, 0, Math.PI); g.fill();
+  }
+  g.fillStyle = '#222';
+  g.beginPath(); g.arc(x - r * 0.35, y + r * 0.2, r * 0.11, 0, Math.PI * 2); g.arc(x + r * 0.35, y + r * 0.2, r * 0.11, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#222'; g.lineWidth = Math.max(1.5, r * 0.08); g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x - r * 0.5, y - r * 0.02 + mood * r * 0.08); g.lineTo(x - r * 0.18, y - r * 0.08 - mood * r * 0.04);
+  g.moveTo(x + r * 0.5, y - r * 0.02 + mood * r * 0.08); g.lineTo(x + r * 0.18, y - r * 0.08 - mood * r * 0.04);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(x - r * 0.32, y + r * 0.55);
+  g.quadraticCurveTo(x, y + r * (0.55 + mood * 0.35), x + r * 0.32, y + r * 0.55);
+  g.stroke();
+}
+
+/** The left slate: this shot. */
+export function drawShotSlate(g, rd) {
+  const r = LAYOUT.slateL;
+  slate(g, r);
+  const x = r.x + 12;
+  chalk(g, rd.thrower, x, r.y + 22, 13, '#b9c4bd', 700);
+  chalk(g, rd.callLabel, x, r.y + 46, 21, '#fff6d8', 900);
+  chalk(g, `Called ${rd.calledSpeed.toFixed(2)} m/s · ${rd.calledName}`, x, r.y + 70, 14, '#eef0e6', 700);
+  if (rd.thrownSpeed) {
+    const d = rd.thrownSpeed - rd.calledSpeed;
+    chalk(g, `Thrown ${rd.thrownSpeed.toFixed(2)} m/s (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)})`, x, r.y + 90, 14, Math.abs(d) < 0.03 ? '#9be28a' : '#ffcf7a', 800);
+  } else {
+    chalk(g, `Turn ${rd.spin > 0 ? 'clockwise ↻' : 'counter-clockwise ↺'}`, x, r.y + 90, 14, '#eef0e6', 700);
+  }
+  chalk(g, `Stone ${rd.liveSpeed.toFixed(2)} m/s · ${rd.liveRpm.toFixed(1)} rpm ${rd.spin > 0 ? '↻' : '↺'}`, x, r.y + 112, 14, '#cfe6f0', 700);
+  if (rd.sweepDelta) {
+    chalk(g, `Swept: +${rd.sweepDelta.farther.toFixed(1)} m farther`, x, r.y + 136, 17, '#8fe0ff', 900);
+    chalk(g, `${rd.sweepDelta.straighter.toFixed(2)} m straighter`, x + 178, r.y + 136, 13, '#8fe0ff', 800);
+  } else {
+    chalk(g, 'Brooms ready', x, r.y + 136, 15, '#8fe0ff', 800);
+  }
+  // Broom reserve bar
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  g.fillRect(x, r.y + 145, r.w - 24, 9);
+  g.fillStyle = rd.sweeping ? '#8fe0ff' : '#5fa8c8';
+  g.fillRect(x, r.y + 145, (r.w - 24) * Math.max(0, rd.stamina), 9);
+}
+
+/** The right slate: the rival skip and the house count. */
+export function drawHouseSlate(g, rd) {
+  const r = LAYOUT.slateR;
+  slate(g, r);
+  drawSkipFace(g, r.x + 34, r.y + 36, 22, 1, rd.rivalMood, rd.rivalBeard);
+  chalk(g, rd.rivalName, r.x + 66, r.y + 26, 16, '#fff6d8', 900);
+  chalk(g, `${rd.rivalStyle} · ${rd.rivalMotto}`, r.x + 66, r.y + 44, 12, '#b9c4bd', 700);
+  chalk(g, rd.rivalPlan, r.x + 12, r.y + 76, 12, '#eef0e6', 600);
+  chalk(g, 'HOUSE COUNT', r.x + 12, r.y + 98, 12, '#b9c4bd', 800);
+  const list = rd.house.slice(0, 3);
+  if (list.length === 0) chalk(g, 'Empty house: a blank end', r.x + 12, r.y + 120, 15, '#eef0e6', 800);
+  list.forEach((h, i) => {
+    const y = r.y + 120 + i * 19;
+    const col = TEAM_COLOURS[h.team];
+    g.fillStyle = col.main;
+    g.beginPath(); g.arc(r.x + 20, y - 5, 7, 0, Math.PI * 2); g.fill();
+    chalk(g, `${col.name} ${h.number}  ${h.distance.toFixed(2)} m`, r.x + 34, y, 15, '#eef0e6', 800);
+    if (h.counting) chalk(g, `counts ${i + 1}`, r.x + r.w - 12, y, 14, col.light, 900, 'right');
+  });
+}
+
+/** One line under the strip: what to press now. */
+export function drawControlHint(g, text, sub) {
+  const r = LAYOUT.hint;
+  g.fillStyle = 'rgba(12,10,9,0.75)';
+  g.fillRect(r.x, r.y, r.w, r.h);
+  chalk(g, text, r.x + r.w / 2, r.y + 30, 19, '#fff6d8', 800, 'center');
+  if (sub) chalk(g, sub, r.x + r.w / 2, r.y + 58, 15, '#c9c0aa', 600, 'center');
+}

@@ -1,0 +1,167 @@
+// The ice from above: pebbled sheet, the house in the quarry's own colours (teal, white, plum),
+// the hog, tee, centre and back lines, the polished lanes the brooms leave, every stone's path,
+// and the stones themselves: grey granite with a coloured cap and handle that turns as they rotate.
+
+import { SHEET, HOUSE, STONE_RADIUS } from './sheet-geometry.js';
+import { toScreen, LAYOUT } from './camera-and-layout.js';
+import { seededRandom } from './seeded-random.js';
+
+export const TEAM_COLOURS = [
+  { main: '#d8342a', dark: '#7a1410', light: '#ff8a70', name: 'Red' },
+  { main: '#f4b81c', dark: '#8a5c00', light: '#ffe28a', name: 'Gold' },
+];
+export const RING = { r12: '#1d6e7a', r8: '#f4f8fa', r4: '#7a2f5e', button: '#f4f8fa' };
+
+const PX = 60; // texture pixels per metre
+let iceCanvas = null;
+
+function paintIce() {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(SHEET.boardsX * PX);
+  c.height = Math.ceil(SHEET.halfWidth * 2 * PX);
+  const g = c.getContext('2d');
+  const r = seededRandom(5);
+  const grad = g.createLinearGradient(0, 0, 0, c.height);
+  grad.addColorStop(0, '#dfe9ef');
+  grad.addColorStop(0.5, '#eef4f7');
+  grad.addColorStop(1, '#dbe6ec');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, c.width, c.height);
+  // Pebble
+  for (let i = 0; i < 26000; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(160,185,200,0.22)' : 'rgba(255,255,255,0.6)';
+    g.fillRect(r() * c.width, r() * c.height, 1.4, 1.4);
+  }
+  g.setTransform(PX, 0, 0, PX, 0, SHEET.halfWidth * PX);
+  for (const tx of [SHEET.nearTeeX, SHEET.teeX]) {
+    const rings = [[HOUSE.r12, RING.r12], [HOUSE.r8, RING.r8], [HOUSE.r4, RING.r4], [HOUSE.button, RING.button]];
+    for (const [rad, col] of rings) {
+      g.fillStyle = col;
+      g.beginPath(); g.arc(tx, 0, rad, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = 'rgba(20,40,60,0.35)'; g.lineWidth = 0.012;
+    for (const rad of [HOUSE.r12, HOUSE.r8, HOUSE.r4]) { g.beginPath(); g.arc(tx, 0, rad, 0, Math.PI * 2); g.stroke(); }
+  }
+  const line = (x, w, col) => { g.fillStyle = col; g.fillRect(x - w / 2, -SHEET.halfWidth, w, SHEET.halfWidth * 2); };
+  line(SHEET.nearHogX, 0.10, '#2b3a64');
+  line(SHEET.farHogX, 0.10, '#2b3a64');
+  line(SHEET.teeX, 0.015, '#20304a');
+  line(SHEET.nearTeeX, 0.015, '#20304a');
+  line(SHEET.backX, 0.02, '#20304a');
+  g.fillStyle = '#20304a';
+  g.fillRect(SHEET.nearTeeX, -0.008, SHEET.teeX - SHEET.nearTeeX + 1.83, 0.016);
+  // Hacks
+  g.fillStyle = '#222';
+  g.fillRect(-0.05, -0.2, 0.2, 0.12); g.fillRect(-0.05, 0.08, 0.2, 0.12);
+  return c;
+}
+
+/** The sheet itself with its boards. */
+export function drawSheet(g, cam) {
+  if (!iceCanvas) iceCanvas = paintIce();
+  const [x0, y0] = toScreen(cam, 0, -SHEET.halfWidth);
+  const s = cam.scale;
+  // Wooden boards: dark timber with bolt heads
+  g.fillStyle = '#5a3a22';
+  g.fillRect(x0 - 8, y0 - 8, SHEET.boardsX * s + 16, SHEET.halfWidth * 2 * s + 16);
+  g.fillStyle = '#7a5232';
+  g.fillRect(x0 - 8, y0 - 8, SHEET.boardsX * s + 16, 4);
+  g.fillRect(x0 - 8, y0 + SHEET.halfWidth * 2 * s + 4, SHEET.boardsX * s + 16, 4);
+  g.drawImage(iceCanvas, x0, y0, SHEET.boardsX * s, SHEET.halfWidth * 2 * s);
+}
+
+/** The lanes the brooms have polished this end: a glossy sheen that later stones run faster on. */
+export function drawPolish(g, cam, map) {
+  const s = cam.scale;
+  g.save();
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      const p = map.polish[r * map.cols + c];
+      if (p < 0.04) continue;
+      const [sx, sy] = toScreen(cam, map.x0 + c * map.cell, -SHEET.halfWidth + r * map.cell);
+      g.fillStyle = `rgba(120,210,255,${0.10 + p * 0.32})`;
+      g.fillRect(sx, sy, map.cell * s + 0.6, map.cell * s + 0.6);
+    }
+  }
+  g.restore();
+}
+
+/** Each stone's path this end: bright where it was swept, a thin line where it ran free. */
+export function drawPaths(g, cam, stones, focusId) {
+  g.lineCap = 'butt';
+  for (const st of stones) {
+    if (st.trail.length < 2) continue;
+    const col = TEAM_COLOURS[st.team];
+    const focus = st.id === focusId;
+    for (let i = 1; i < st.trail.length; i++) {
+      const a = st.trail[i - 1];
+      const b = st.trail[i];
+      const [ax, ay] = toScreen(cam, a.x, a.y);
+      const [bx, by] = toScreen(cam, b.x, b.y);
+      if (b.swept && focus && Math.hypot(bx - ax, by - ay) > 1) {
+        // The brush trail: a wide frosted streak with broom scratches across it
+        g.strokeStyle = 'rgba(255,255,255,0.92)';
+        g.lineWidth = Math.max(6, 0.36 * cam.scale);
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+        g.strokeStyle = 'rgba(60,140,200,0.6)';
+        g.lineWidth = 1.5;
+        const w = 0.17 * cam.scale;
+        g.beginPath(); g.moveTo(bx - 4, by - w); g.lineTo(bx + 4, by + w); g.moveTo(bx - 9, by - w); g.lineTo(bx - 1, by + w); g.stroke();
+      }
+      g.strokeStyle = focus ? col.main : col.dark;
+      g.globalAlpha = focus ? 0.95 : 0.3;
+      g.lineWidth = focus ? 3 : 1.4;
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+}
+
+/** One stone: shadow, granite body, running band, coloured cap and the handle at its angle. */
+export function drawStone(g, cam, st, opts = {}) {
+  const [x, y] = toScreen(cam, st.x, st.y);
+  const r = STONE_RADIUS * cam.scale;
+  const col = TEAM_COLOURS[st.team];
+  g.fillStyle = 'rgba(10,20,30,0.35)';
+  g.beginPath(); g.ellipse(x + r * 0.18, y + r * 0.22, r * 1.02, r * 0.98, 0, 0, Math.PI * 2); g.fill();
+  const body = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  body.addColorStop(0, '#bdb8b4');
+  body.addColorStop(0.7, '#7b7672');
+  body.addColorStop(1, '#4a4644');
+  g.fillStyle = body;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#2d2a29'; g.lineWidth = Math.max(1, r * 0.08);
+  g.stroke();
+  // Coloured cap
+  g.fillStyle = col.main;
+  g.beginPath(); g.arc(x, y, r * 0.64, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  g.beginPath(); g.arc(x - r * 0.18, y - r * 0.2, r * 0.32, 0, Math.PI * 2); g.fill();
+  // Handle
+  g.save();
+  g.translate(x, y);
+  g.rotate(st.angle);
+  g.fillStyle = col.dark;
+  g.fillRect(-r * 0.16, -r * 0.16, r * 0.32, r * 0.32);
+  g.fillStyle = col.light;
+  g.beginPath();
+  g.roundRect(-r * 0.1, -r * 0.14, r * 0.85, r * 0.28, r * 0.1);
+  g.fill();
+  g.restore();
+  if (opts.number && r > 9) {
+    g.fillStyle = '#111';
+    g.font = `bold ${Math.round(r * 0.55)}px system-ui, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(st.number), x, y + r * 0.02);
+  }
+  if (opts.ring) {
+    g.strokeStyle = opts.ring; g.lineWidth = 3;
+    g.beginPath(); g.arc(x, y, r + 4, 0, Math.PI * 2); g.stroke();
+  }
+}
+
+/** Clip drawing to the view rectangle. */
+export function clipToView(g) {
+  const v = LAYOUT.view;
+  g.beginPath(); g.rect(v.x, v.y, v.w, v.h); g.clip();
+}

@@ -1,0 +1,158 @@
+// The rink's setting: a flooded granite quarry frozen at dusk. Cut rock walls with drill scars,
+// stepped ledges where the quarry crews sit in hard hats and scarves, a derrick crane and fire
+// barrels beyond the far boards, and strings of work lamps that throw warm pools on the ice.
+
+import { W, H, LAYOUT, toScreen } from './camera-and-layout.js';
+import { SHEET } from './sheet-geometry.js';
+import { seededRandom } from './seeded-random.js';
+
+let rockCanvas = null;
+
+/** Paint the granite backdrop once: blocky cut faces, drill lines and mica glints. */
+function paintRock() {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const r = seededRandom(1907);
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#3a3431');
+  grad.addColorStop(0.5, '#2b2725');
+  grad.addColorStop(1, '#1f1c1b');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+  // Cut blocks
+  for (let row = 0; row < 9; row++) {
+    let x = -r() * 80;
+    const y = row * 82 - 10;
+    while (x < W) {
+      const w = 90 + r() * 160;
+      const shade = 34 + Math.floor(r() * 18);
+      g.fillStyle = `rgb(${shade + 8},${shade + 2},${shade})`;
+      g.fillRect(x + 2, y + 2, w - 4, 78);
+      g.fillStyle = 'rgba(255,240,220,0.05)';
+      g.fillRect(x + 2, y + 2, w - 4, 6);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(x + 2, y + 74, w - 4, 6);
+      // Drill scars: the half-round grooves left when the block above was split off
+      g.strokeStyle = 'rgba(0,0,0,0.22)';
+      g.lineWidth = 3;
+      for (let d = x + 12; d < x + w - 8; d += 16) {
+        g.beginPath(); g.moveTo(d, y + 10); g.lineTo(d + 1, y + 30 + r() * 30); g.stroke();
+      }
+      x += w;
+    }
+  }
+  // Speckle: feldspar pink, quartz grey and mica glints
+  for (let i = 0; i < 9000; i++) {
+    const t = r();
+    g.fillStyle = t < 0.4 ? 'rgba(170,120,110,0.35)' : t < 0.8 ? 'rgba(20,18,18,0.5)' : 'rgba(255,250,235,0.5)';
+    g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2);
+  }
+  return c;
+}
+
+const CROWD = [];
+function makeCrowd() {
+  const r = seededRandom(42);
+  const coats = ['#7d3b2c', '#3d5a6e', '#6b6a3a', '#5a3d5c', '#8a6a2a', '#2f4a3a', '#704030'];
+  const hats = ['#e8b830', '#e8b830', '#d9d4c8', '#c8502a', '#e8b830'];
+  for (const ledge of [0, 1]) {
+    for (let i = 0; i < 46; i++) {
+      CROWD.push({
+        ledge, x: 30 + i * 27 + r() * 10, dy: r() * 8,
+        coat: r.pick(coats), hat: r.pick(hats), scarf: r() < 0.5 ? '#c8402a' : '#e0c040',
+        phase: r() * 6.28, cheer: 0,
+      });
+    }
+  }
+}
+
+/** Make the crowd react: +1 cheers (arms up), -1 groans. */
+export function crowdReact(amount) {
+  for (const p of CROWD) p.cheer = amount * (0.6 + 0.4 * Math.sin(p.phase * 7));
+}
+
+function drawSpectator(g, p, x, y, t) {
+  const lift = p.cheer > 0.2 ? -3 - Math.sin(t * 9 + p.phase) * 2 : Math.sin(t * 1.3 + p.phase) * 0.6;
+  // Shoulders from above
+  g.fillStyle = p.coat;
+  g.beginPath(); g.ellipse(x, y + 4 + lift, 11, 7, 0, 0, Math.PI * 2); g.fill();
+  if (p.cheer > 0.2) {
+    g.strokeStyle = p.coat; g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - 9, y + 2 + lift); g.lineTo(x - 13, y - 9 + lift); g.moveTo(x + 9, y + 2 + lift); g.lineTo(x + 13, y - 9 + lift); g.stroke();
+  }
+  g.fillStyle = p.scarf;
+  g.fillRect(x - 6, y + 1 + lift, 12, 3);
+  // Hard hat or knit cap, seen from above
+  g.fillStyle = p.hat;
+  g.beginPath(); g.arc(x, y + lift, 6.5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath(); g.arc(x - 2, y - 2 + lift, 2.5, 0, Math.PI * 2); g.fill();
+}
+
+/** The whole backdrop, ledges, crowd, the far wall with crane and fire barrels. */
+export function drawQuarry(g, cam, t) {
+  if (!rockCanvas) { rockCanvas = paintRock(); makeCrowd(); }
+  g.drawImage(rockCanvas, 0, 0);
+  const v = LAYOUT.view;
+  const [, top] = toScreen(cam, 0, -SHEET.halfWidth);
+  const [, bottom] = toScreen(cam, 0, SHEET.halfWidth);
+  // Ledges: worn stone steps either side of the sheet
+  g.fillStyle = '#4a423d';
+  g.fillRect(0, v.y, W, Math.max(0, top - v.y - 6));
+  g.fillRect(0, bottom + 6, W, Math.max(0, v.y + v.h - bottom - 6));
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  g.fillRect(0, top - 10, W, 4);
+  g.fillRect(0, bottom + 6, W, 4);
+  for (const p of CROWD) {
+    p.cheer *= 0.995;
+    const y = p.ledge === 0 ? (v.y + top) / 2 - 2 + p.dy * 0.3 : (bottom + v.y + v.h) / 2 + p.dy * 0.3;
+    if (Math.abs(y - (p.ledge === 0 ? top : bottom)) < 12) continue;
+    drawSpectator(g, p, p.x, y, t);
+  }
+  // Beyond the far boards: the quarry face, the derrick and two fire barrels
+  const [farX] = toScreen(cam, SHEET.boardsX + 0.05, 0);
+  if (farX < W) {
+    g.fillStyle = '#2a2523';
+    g.fillRect(farX, v.y, W - farX, v.h);
+    for (const [bx, by] of [[farX + 30, top + 40], [farX + 30, bottom - 40]]) {
+      const flick = 0.75 + Math.sin(t * 13 + bx) * 0.12 + Math.sin(t * 7.1) * 0.1;
+      const glow = g.createRadialGradient(bx, by, 2, bx, by, 70);
+      glow.addColorStop(0, `rgba(255,170,60,${0.55 * flick})`);
+      glow.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = glow;
+      g.fillRect(bx - 70, by - 70, 140, 140);
+      g.fillStyle = '#3c2e26';
+      g.beginPath(); g.arc(bx, by, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = `rgba(255,${150 + flick * 60},60,0.95)`;
+      g.beginPath(); g.arc(bx, by, 9 * flick, 0, Math.PI * 2); g.fill();
+    }
+  }
+}
+
+/** Warm lamp pools on the ice, drawn after the sheet: a string of work lamps along the top ledge. */
+export function drawLampLight(g, cam) {
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let x = 12; x < SHEET.boardsX; x += 6) {
+    const [sx, sy] = toScreen(cam, x, -SHEET.halfWidth - 0.4);
+    const rad = 3.4 * cam.scale;
+    const pool = g.createRadialGradient(sx, sy + rad * 0.45, 4, sx, sy + rad * 0.45, rad);
+    pool.addColorStop(0, 'rgba(255,190,110,0.16)');
+    pool.addColorStop(1, 'rgba(255,170,90,0)');
+    g.fillStyle = pool;
+    g.fillRect(sx - rad, sy - rad * 0.6, rad * 2, rad * 2.2);
+  }
+  g.restore();
+  // The lamps themselves on their wire
+  g.strokeStyle = 'rgba(20,16,14,0.9)';
+  g.lineWidth = 1.5;
+  const [x0, y0] = toScreen(cam, 0, -SHEET.halfWidth - 0.32);
+  const [x1] = toScreen(cam, SHEET.boardsX, 0);
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.stroke();
+  for (let x = 12; x < SHEET.boardsX; x += 6) {
+    const [sx, sy] = toScreen(cam, x, -SHEET.halfWidth - 0.32);
+    g.fillStyle = '#ffd890';
+    g.beginPath(); g.arc(sx, sy, 4, 0, Math.PI * 2); g.fill();
+  }
+}

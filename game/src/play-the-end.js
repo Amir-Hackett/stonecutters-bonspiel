@@ -1,0 +1,324 @@
+// The flow of play, stone by stone: your turn to call and throw, the rival skip's turn, the
+// stone running (with brooms), the rules applied when it rests, the end scored, the hammer passed,
+// the match closed. No drawing here: draw-frame.js shows what this holds.
+
+import { SHEET, STONES_PER_END } from './sheet-geometry.js';
+import { stoneSpeed, stoneRpm } from './stone-slide-and-curl.js';
+import { STEP, deliverStone, stepSheet, restingPointAlone, restingPointFrom } from './simulate-shot.js';
+import { SWEEP, copyPolishMap } from './sweeping-bends-the-line.js';
+import { snapshotStones, applyDeliveryRules } from './rules-hog-backline-free-guard-zone.js';
+import { scoreTheEnd, shotStone } from './score-the-end.js';
+import { newMatch, teamToThrow, stoneNumberFor, stonesLeft, closeEnd, endIsComplete, isLastStone } from './hammer-and-last-stone.js';
+import { planNextShot, throwWithError, RIVAL_SKIPS, planForTheEnd, describeCall } from './opponent-plans-its-end.js';
+import { weightName, WEIGHT_MIN, WEIGHT_MAX } from './shot-calls-and-weights.js';
+import { makeCamera } from './camera-and-layout.js';
+import { seededRandom } from './seeded-random.js';
+
+export const PLAYER = 0;
+export const RIVAL = 1;
+export const PLAYER_SKIP = { name: 'Your skip', style: 'Balanced', hitBonus: 0, guardBonus: 0.05, drawBonus: 0.04, speedSigma: 0.03, lineSigma: 0.0016 };
+const SLIDE_SECONDS = 1.1;   // the delivery marker crosses the whole bar in this time
+const SLIDE_SPAN = 0.5;      // the bar spans the called weight ± 0.25 m/s
+const TIME_SCALE = 2.2;      // the stone runs 2.2x real time; F runs it faster
+export const VIEW_SCALE = 88; // px per metre while aiming and running
+export const VIEW_CX = 31.7;  // the camera's rest point: far hog line to back line in view
+
+/** A new game. opts = { ends, rival (0..2), seed, playerHammer }. */
+export function createGame(opts) {
+  const rand = seededRandom(opts.seed ?? 1);
+  const g = {
+    opts, rand, seed: opts.seed ?? 1,
+    rival: RIVAL_SKIPS[opts.rival ?? 0],
+    match: newMatch(opts.ends ?? 6, opts.playerHammer ? PLAYER : RIVAL),
+    phase: 'menu', timer: 0, clock: 0,
+    cam: makeCamera(VIEW_CX, VIEW_SCALE), camTarget: { cx: VIEW_CX, scale: VIEW_SCALE },
+    aim: { x: SHEET.teeX, y: 0 }, calledSpeed: 2.16, spin: 1,
+    suggestion: null, callLabel: 'Button draw', userChanged: false,
+    predicted: null, slide: 0, sliding: false,
+    thrown: null, thrownShot: null, calledShot: null, call: null,
+    unswept: null, nowLine: null, sweepDelta: null, sweepOn: false, stamina: 1, fast: false,
+    hitFlash: [], banner: null, events: [], ruleNote: null, endResult: null,
+    rivalMood: 0, stepCarry: 0, firstInput: false, sweptStones: 0, hitsThisShot: [],
+    houseBefore: null,
+  };
+  return g;
+}
+
+/** Begin the match from the menu. */
+export function beginMatch(g) {
+  g.phase = 'between';
+  startTurn(g);
+}
+
+function aimAngle(aim) {
+  return Math.atan2(aim.y, aim.x - SHEET.releaseX);
+}
+
+function broomFor(shot) {
+  const x = SHEET.teeX;
+  return { x, y: Math.tan(shot.angle) * (x - SHEET.releaseX) };
+}
+
+function planContext(g, team, skip) {
+  const m = g.match;
+  const left = stonesLeft(m);
+  return {
+    team, number: stoneNumberFor(m.stoneInEnd), hasHammer: m.hammer === team,
+    stonesLeftMine: left[team], stonesLeftTheirs: left[1 - team], thrownBefore: m.stoneInEnd, skip, rand: g.rand,
+  };
+}
+
+/** Whose stone it is, and set up the call for it. */
+export function startTurn(g) {
+  const m = g.match;
+  const team = teamToThrow(m);
+  g.thrown = null; g.sweepDelta = null; g.unswept = null; g.nowLine = null; g.ruleNote = null;
+  g.hitsThisShot = [];
+  g.stamina = Math.min(1, g.stamina + SWEEP.recoverPerStone);
+  g.camTarget = { cx: VIEW_CX, scale: VIEW_SCALE };
+  g.houseBefore = shotStone(m.sheet.stones);
+  const plan = planNextShot(m.sheet, planContext(g, team, team === PLAYER ? PLAYER_SKIP : g.rival));
+  g.call = plan.call;
+  g.calledShot = plan.shot;
+  g.callLabel = describeCall(plan.call);
+  g.aim = broomFor(plan.shot);
+  g.calledSpeed = plan.shot.speed;
+  g.spin = plan.shot.spin;
+  g.userChanged = false;
+  g.banner = isLastStone(m) ? { text: 'LAST STONE', colour: '#ffd25a', sub: `${team === PLAYER ? 'You have' : `${g.rival.name} has`} the hammer`, t: 0 } : null;
+  if (team === PLAYER) {
+    g.phase = 'aim';
+    g.suggestion = plan;
+  } else {
+    g.phase = 'rivalAim';
+    g.timer = 0;
+  }
+  updatePrediction(g);
+}
+
+/** The called line on this ice for the current aim, weight and turn. */
+export function updatePrediction(g) {
+  const shot = { speed: g.calledSpeed, angle: aimAngle(g.aim), spin: g.spin };
+  g.predicted = restingPointAlone(g.match.sheet.polish, shot);
+  if (g.userChanged) g.callLabel = `Your call: ${weightName(g.calledSpeed)}`;
+}
+
+/** Throw a stone for `team` with `shot`, the call being `called`. */
+export function throwStone(g, team, shot) {
+  const m = g.match;
+  g.before = snapshotStones(m.sheet.stones);
+  g.thrownBefore = m.stoneInEnd;
+  g.thrownShot = shot;
+  g.thrown = deliverStone(m.sheet, team, stoneNumberFor(m.stoneInEnd), shot);
+  g.unswept = restingPointAlone(copyPolishMap(m.sheet.polish), shot);
+  g.nowLine = g.unswept;
+  g.sweepDelta = null;
+  g.sweepOn = false;
+  g.sweepPolicyNext = 0;
+  g.phase = 'running';
+  g.events.push({ type: 'release' });
+}
+
+/** Offset of a point from the straight line the stone was thrown along (its curl). */
+function curlOffset(shot, p) {
+  return -(p.x - SHEET.releaseX) * Math.sin(shot.angle) + p.y * Math.cos(shot.angle);
+}
+
+function refreshSweepDelta(g) {
+  if (!g.thrown || g.hitsThisShot.length) return;
+  g.nowLine = restingPointFrom(g.match.sheet.polish, g.thrown);
+  const farther = g.nowLine.x - g.unswept.x;
+  const straighter = Math.abs(curlOffset(g.thrownShot, g.unswept)) - Math.abs(curlOffset(g.thrownShot, g.nowLine));
+  if (g.sweptStones > 0 || farther > 0.05) g.sweepDelta = { farther: Math.max(0, farther), straighter: Math.max(0, straighter) };
+}
+
+/** The brooms' policy when nobody is holding Space: sweep while the stone would come up short. */
+export function autoSweep(g) {
+  const call = g.call;
+  if (!call || call.hit || !g.thrown) return false;
+  if (g.thrown.x > SHEET.teeX) return false;
+  if (g.match.sheet.steps >= g.sweepPolicyNext) {
+    g.sweepPolicyNext = g.match.sheet.steps + 48;
+    const p = restingPointFrom(g.match.sheet.polish, g.thrown);
+    g.autoSweepOn = p.x < call.target.x - 0.08;
+  }
+  return g.autoSweepOn;
+}
+
+/** Advance the running stone by n fixed steps. */
+export function runSteps(g, n, playerSweepHeld) {
+  const m = g.match;
+  for (let i = 0; i < n && m.sheet.moving; i++) {
+    const mine = g.thrown.team === PLAYER;
+    let on = mine && !g.autoplay ? playerSweepHeld : autoSweep(g);
+    on = on && g.stamina > 0 && g.thrown.inPlay && g.thrown.x < SHEET.backX && stoneSpeed(g.thrown) > 0;
+    if (on) { g.stamina -= SWEEP.staminaPerSecond * STEP; g.sweptStones++; }
+    g.sweepOn = on;
+    const hits = stepSheet(m.sheet, { stoneId: g.thrown.id, on });
+    for (const h of hits) {
+      g.hitsThisShot.push(h);
+      g.hitFlash.push({ ...h, age: 0 });
+      g.events.push({ type: 'hit', speed: h.speed });
+    }
+    if (on && m.sheet.steps % 24 === 0) refreshSweepDelta(g);
+  }
+  if (!m.sheet.moving) settle(g);
+}
+
+/** The stones are at rest: apply the rules and move on. */
+function settle(g) {
+  const m = g.match;
+  refreshSweepDelta(g);
+  g.sweepOn = false;
+  const rule = applyDeliveryRules(m.sheet.stones, g.thrown, g.before, g.thrownBefore);
+  g.ruleNote = rule ? (rule === 'hog line' ? 'Hog line: stone removed' : 'Free guard zone: stones replaced, thrown stone removed') : null;
+  const after = shotStone(m.sheet.stones);
+  const playerShot = after && after.team === PLAYER;
+  const was = g.houseBefore && g.houseBefore.team === PLAYER;
+  g.rivalMood = after ? (after.team === RIVAL ? 0.8 : -0.7) : 0;
+  if (playerShot !== was || g.hitsThisShot.length) g.events.push({ type: 'crowd', amount: playerShot ? 1 : -0.6 });
+  g.phase = 'settled';
+  g.timer = 0;
+}
+
+/** After the pause on a settled stone: next stone, or score the end. */
+export function nextStone(g) {
+  const m = g.match;
+  m.stoneInEnd++;
+  if (endIsComplete(m)) {
+    g.endResult = scoreTheEnd(m.sheet.stones);
+    g.phase = 'endScore';
+    g.timer = 0;
+    g.camTarget = { cx: SHEET.teeX + 0.2, scale: 104 };
+    const r = g.endResult;
+    g.banner = r.blank
+      ? { text: 'BLANK END', colour: '#efe6cf', sub: `No stone in the house: the hammer stays`, t: 0 }
+      : { text: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points}`, colour: r.team === PLAYER ? '#ff8a70' : '#ffe28a', sub: `${r.points} stone${r.points > 1 ? 's' : ''} closer than the other side's best · hammer to ${r.team === PLAYER ? 'Gold' : 'Red'}`, t: 0 };
+    g.events.push({ type: 'endScored', result: r });
+  } else {
+    startTurn(g);
+  }
+}
+
+/** The end has been shown: put it on the board and pass the hammer. */
+export function finishEnd(g) {
+  const m = g.match;
+  closeEnd(m, g.endResult);
+  g.stamina = 1;
+  g.banner = null;
+  if (m.over) {
+    g.phase = 'matchOver';
+    g.banner = { text: m.winner === PLAYER ? 'YOU WIN THE BONSPIEL' : `${g.rival.name.toUpperCase()} WINS`, colour: '#ffd25a', sub: `Final ${m.totals[0]} – ${m.totals[1]} · press Enter for a new match`, t: 0 };
+    g.events.push({ type: 'matchOver', winner: m.winner });
+  } else {
+    startTurn(g);
+  }
+}
+
+/** Input actions from delivery-controls.js. */
+export function gameAction(g, a) {
+  if (a.type === 'firstInput') { if (!g.firstInput) { g.firstInput = true; g.events.push({ type: 'firstInput' }); } return; }
+  if (a.type === 'mute') { g.events.push({ type: 'mute' }); return; }
+  if (a.type === 'fast') { g.fast = a.on; return; }
+  if (a.type === 'sweep') { g.sweepHeld = a.on; return; }
+  if (g.phase === 'menu') {
+    if (a.type === 'menuPick') {
+      if (a.value <= 3) g.opts.rival = a.value - 1;
+      else g.opts.ends = g.opts.ends === 8 ? 2 : g.opts.ends + 2;
+      Object.assign(g, createGame(g.opts), { firstInput: true });
+      g.events.push({ type: 'tick' });
+    }
+    if (a.type === 'continue' || a.type === 'slideStart') beginMatch(g);
+    return;
+  }
+  if (g.phase === 'endScore' && (a.type === 'continue' || a.type === 'slideStart') && g.timer > 0.8) { finishEnd(g); return; }
+  if (g.phase === 'matchOver' && a.type === 'continue') {
+    Object.assign(g, createGame({ ...g.opts, seed: g.seed + 1 }), { firstInput: true });
+    return;
+  }
+  if (g.phase !== 'aim') return;
+  if (a.type === 'aim') {
+    g.aim = { x: Math.max(SHEET.farHogX, Math.min(SHEET.boardsX, a.x)), y: Math.max(-SHEET.halfWidth, Math.min(SHEET.halfWidth, a.y)) };
+    g.userChanged = true;
+  } else if (a.type === 'weight') {
+    g.calledSpeed = Math.max(WEIGHT_MIN, Math.min(WEIGHT_MAX, g.calledSpeed + a.delta));
+    g.userChanged = true;
+    g.events.push({ type: 'tick' });
+  } else if (a.type === 'turn' || a.type === 'toggleTurn') {
+    g.spin = a.type === 'turn' ? a.spin : -g.spin;
+    g.userChanged = true;
+  } else if (a.type === 'skipCall' && g.suggestion) {
+    g.aim = broomFor(g.suggestion.shot); g.calledSpeed = g.suggestion.shot.speed; g.spin = g.suggestion.shot.spin;
+    g.userChanged = false; g.callLabel = describeCall(g.suggestion.call);
+  } else if (a.type === 'slideStart') {
+    g.phase = 'slide'; g.slide = 0; return;
+  } else return;
+  if (g.userChanged) g.call = { kind: 'draw', label: 'Your call', target: null };
+  updatePrediction(g);
+  if (g.userChanged) g.call.target = { x: g.predicted.x, y: g.predicted.y };
+}
+
+/** Where the slide marker sits now, as a release speed. */
+export function slideSpeed(g) {
+  return g.calledSpeed - SLIDE_SPAN / 2 + SLIDE_SPAN * Math.min(1, g.slide / SLIDE_SECONDS);
+}
+
+/** Per frame: timers, the slide, the stone, the camera. */
+export function updateGame(g, dt, releaseNow) {
+  g.clock += dt;
+  if (g.banner) g.banner.t += dt;
+  for (const h of g.hitFlash) h.age += dt;
+  g.hitFlash = g.hitFlash.filter((h) => h.age < 0.8);
+  if (g.phase === 'slide') {
+    g.slide += dt;
+    if (releaseNow || g.slide >= SLIDE_SECONDS) {
+      const shot = { speed: slideSpeed(g), angle: aimAngle(g.aim), spin: g.spin };
+      throwStone(g, PLAYER, shot);
+    }
+  } else if (g.phase === 'rivalAim') {
+    g.timer += dt;
+    if (g.timer > 1.4) throwStone(g, RIVAL, throwWithError(g.calledShot, g.rival, g.rand));
+  } else if (g.phase === 'running') {
+    g.stepCarry += dt * 240 * (g.fast ? 6 : TIME_SCALE);
+    const n = Math.floor(g.stepCarry);
+    g.stepCarry -= n;
+    runSteps(g, n, g.sweepHeld);
+    if (g.thrown && g.phase === 'running') {
+      const tx = g.thrown.x;
+      g.camTarget = { cx: Math.max(12, Math.min(VIEW_CX, tx + 6.2)), scale: VIEW_SCALE };
+    }
+  } else if (g.phase === 'settled') {
+    g.timer += dt;
+    if (g.timer > (g.ruleNote ? 1.8 : 0.9)) nextStone(g);
+  } else if (g.phase === 'endScore') {
+    g.timer += dt;
+  }
+}
+
+/** Numbers for the slates, all read from the live game. */
+export function readout(g) {
+  const m = g.match;
+  const team = teamToThrow(m, Math.min(m.stoneInEnd, STONES_PER_END - 1));
+  const st = g.thrown;
+  const res = scoreTheEnd(m.sheet.stones);
+  const left = stonesLeft(m);
+  return {
+    thrower: `${team === PLAYER ? 'RED · YOUR STONE' : `GOLD · ${g.rival.name.toUpperCase()}`} ${stoneNumberFor(Math.min(m.stoneInEnd, 15))} of 8`,
+    callLabel: g.callLabel,
+    calledSpeed: g.calledSpeed,
+    calledName: weightName(g.calledSpeed),
+    thrownSpeed: g.thrownShot && st ? g.thrownShot.speed : null,
+    spin: st ? st.spin || g.spin : g.spin,
+    liveSpeed: st ? stoneSpeed(st) : 0,
+    liveRpm: st ? stoneRpm(st) : 0,
+    sweepDelta: g.sweepDelta,
+    stamina: g.stamina,
+    sweeping: g.sweepOn,
+    rivalName: g.rival.name, rivalStyle: g.rival.style, rivalMotto: g.rival.motto,
+    rivalMood: g.rivalMood, rivalBeard: g.rival.style !== 'Finesse',
+    rivalPlan: planForTheEnd(m.hammer === RIVAL, m.totals[RIVAL] - m.totals[PLAYER], m.ends - m.end + 1),
+    house: res.measured.map((h) => ({ team: h.team, number: h.stone.number, distance: h.distance, counting: res.counting.includes(h.stone.id) })),
+    result: res,
+    left,
+  };
+}
