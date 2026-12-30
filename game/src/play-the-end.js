@@ -14,6 +14,7 @@ import { newMatch, teamToThrow, stoneNumberFor, stonesLeft, closeEnd, endIsCompl
 import { planNextShot, throwWithError, RIVAL_SKIPS, planForTheEnd, shortPlan, describeCall } from './opponent-plans-its-end.js';
 import { weightName, WEIGHT_MIN, WEIGHT_MAX } from './shot-calls-and-weights.js';
 import { makeCamera, menuCardAt } from './camera-and-layout.js';
+import { LAST_STONE_PROBLEMS, problemMatch, problemSolved, targetText } from './last-stone-problems.js';
 import { seededRandom } from './seeded-random.js';
 
 export const PLAYER = 0;
@@ -105,6 +106,24 @@ export function startTurn(g) {
     g.calledShot = null;
     g.callLabel = `${g.rival.name} is calling…`;
   }
+}
+
+/**
+ * A last-stone problem: the position on the ice, your hammer and one stone, the target on the
+ * banner. No skip's call here: the shot is yours to find.
+ */
+export function startProblem(g, i) {
+  const n = LAST_STONE_PROBLEMS.length;
+  const index = ((i % n) + n) % n;
+  const p = LAST_STONE_PROBLEMS[index];
+  Object.assign(g, { problem: { index, solved: null }, match: problemMatch(p), stamina: 1, endResult: null, choice: null, celebrate: null, showMeasure: false });
+  startTurn(g);
+  g.suggestion = null; g.suggestionLine = null;
+  // The broom starts on the centre line at draw weight, not on the planner's answer
+  g.aim = { x: SHEET.teeX, y: 0 }; g.calledSpeed = 2.16; g.spin = 1;
+  updatePrediction(g);
+  g.callLabel = targetText(p);
+  g.banner = { text: `PROBLEM ${index + 1} OF ${n}: ${p.title.toUpperCase()}`, colour: '#ffd25a', sub: `${targetText(p)}. ${p.story}`, t: 0 };
 }
 
 /** The rival skip calls its shot (once the "calling" frame is on screen). */
@@ -248,6 +267,15 @@ export function nextStone(g) {
     g.banner = r.blank
       ? { text: 'BLANK END', colour: '#efe6cf', sub: `No stone in the house: the hammer stays`, t: 0 }
       : { text: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points}`, colour: r.team === PLAYER ? '#ff8a70' : '#ffe28a', sub: `${r.points} stone${r.points > 1 ? 's' : ''} closer than the other side's best · hammer to ${r.team === PLAYER ? 'Gold' : 'Red'}`, caption: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points} · HAMMER TO ${r.team === PLAYER ? 'GOLD' : 'RED'}`, t: 0 };
+    if (g.problem) {
+      const p = LAST_STONE_PROBLEMS[g.problem.index];
+      const solved = problemSolved(p, r);
+      g.problem.solved = solved;
+      const what = r.blank ? 'a blank end' : `${r.team === PLAYER ? 'Red' : 'Gold'} ${r.team === PLAYER ? 'scores' : 'steals'} ${r.points}`;
+      g.banner = solved
+        ? { text: `SOLVED: ${what.toUpperCase()}`, colour: '#9be28a', sub: `${p.title}: done · Enter for the next problem`, t: 0 }
+        : { text: `NOT THIS TIME: ${what.toUpperCase()}`, colour: '#ff8a70', sub: `${targetText(p)} · Enter to try again · N for the next problem`, t: 0 };
+    }
     g.events.push({ type: 'endScored', result: r });
   } else {
     startTurn(g);
@@ -256,6 +284,7 @@ export function nextStone(g) {
 
 /** The end has been shown: put it on the board and pass the hammer. */
 export function finishEnd(g) {
+  if (g.problem) { startProblem(g, g.problem.index + (g.problem.solved ? 1 : 0)); return; }
   const m = g.match;
   closeEnd(m, g.endResult);
   g.stamina = 1;
@@ -277,6 +306,8 @@ export function gameAction(g, a) {
   if (a.type === 'sweep') { g.sweepHeld = a.on; return; }
   if (a.type === 'houseCam') { g.houseCam = !g.houseCam; return; }
   if (a.type === 'details') { g.showDetails = !g.showDetails; return; }
+  if (a.type === 'menu' && g.phase !== 'menu') { Object.assign(g, createGame(g.opts), { firstInput: true }); return; }
+  if (a.type === 'nextProblem' && g.problem && g.phase !== 'running' && g.phase !== 'slide') { startProblem(g, g.problem.index + 1); return; }
   if (a.type === 'compare' && g.phase === 'aim') {
     g.choice = g.choice ? null : bestDrawAndHit(g.match.sheet, planContext(g, PLAYER, PLAYER_SKIP));
     return;
@@ -290,6 +321,7 @@ export function gameAction(g, a) {
       else if (pick === 4) g.opts.ends = g.opts.ends === 8 ? 2 : g.opts.ends + 2;
       Object.assign(g, createGame(g.opts), { firstInput: true });
       g.events.push({ type: 'tick' });
+      if (pick === 5) startProblem(g, 0);
       return;
     }
     if (a.type === 'continue' || a.type === 'slideStart') beginMatch(g);

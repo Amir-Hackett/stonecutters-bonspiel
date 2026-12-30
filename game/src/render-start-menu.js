@@ -59,7 +59,7 @@ export function drawStartMenu(ctx, opts, problemCount) {
     const q = MENU.problems;
     card(ctx, q, false);
     fitText(ctx, '5 · LAST-STONE PROBLEMS', q.x + q.w / 2, q.y + 42, q.w - 28, 22, INK, 900);
-    fitText(ctx, `${problemCount} real positions, one stone, one target`, q.x + q.w / 2, q.y + 74, q.w - 28, 15, DIM, 700);
+    fitText(ctx, `${problemCount} positions, your hammer, one stone: score two, blank it…`, q.x + q.w / 2, q.y + 74, q.w - 28, 15, DIM, 700);
   }
   const st = MENU.start;
   fitText(ctx, 'Press Enter or click the ice to start the match', mid, st.y + 40, st.w - 20, 24, GOLD, 900);

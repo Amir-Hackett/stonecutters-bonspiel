@@ -6,6 +6,7 @@
 //   Hold left button ........ slide out of the hack; let go when the marker crosses the called weight
 //   Hold Space .............. sweep your stone (the broom reserve runs down)
 //   Hold F .................. fast-forward the stone   ·   M mute   ·   H house cam (full-frame replay view)
+//   1-5 on the menu ......... rival, match length, last-stone problems   ·   N next problem   ·   Esc menu
 // Every press is passed to the game as a small action, so a play-through can be driven by real events.
 
 import { toSheet, LAYOUT } from './camera-and-layout.js';
@@ -48,7 +49,9 @@ export function attachDeliveryControls(canvas, game) {
     else if (k === 'tab') { e.preventDefault(); game.action({ type: 'details' }); }
     else if (k === 'v') game.action({ type: 'compare' });
     else if (k === 'enter') game.action({ type: 'continue' });
-    else if (k >= '1' && k <= '4') game.action({ type: 'menuPick', value: Number(k) });
+    else if (k >= '1' && k <= '5') game.action({ type: 'menuPick', value: Number(k) });
+    else if (k === 'n') game.action({ type: 'nextProblem' });
+    else if (k === 'escape') game.action({ type: 'menu' });
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();

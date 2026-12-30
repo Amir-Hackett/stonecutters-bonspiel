@@ -18,14 +18,20 @@ import { TEAM_NAMES, teamToThrow } from './hammer-and-last-stone.js';
 import { readout, slideSpeed, PLAYER } from './play-the-end.js';
 import { weightName } from './shot-calls-and-weights.js';
 import { drawStartMenu } from './render-start-menu.js';
+import { LAST_STONE_PROBLEMS, targetText } from './last-stone-problems.js';
 import { isMuted } from './sound-effects.js';
 
 export const IDEA_LINE = 'The sun sets behind the quarry: its shadow creeps across the ice, and stones curl more in the shade.';
 
 function hintFor(g) {
   const mute = isMuted() ? 'M: sound on' : 'M: mute';
+  if (g.problem && (g.phase === 'aim' || g.phase === 'endScore')) {
+    const p = LAST_STONE_PROBLEMS[g.problem.index];
+    if (g.phase === 'endScore') return [g.problem.solved ? 'Enter: the next problem' : 'Enter: try again', `N: next problem · Esc: menu · ${mute}`, g.problem.solved ? '#9be28a' : '#ff8a70'];
+    return [`Problem ${g.problem.index + 1}: ${targetText(p)}`, `Mouse: broom · W/S: weight · Q/E: turn · hold the left button to slide · V: two shots · N: next · Esc: menu`, '#ffd25a'];
+  }
   switch (g.phase) {
-    case 'menu': return ['Press 1, 2 or 3 to pick your rival · 4 to change the ends · Enter or click to start', mute];
+    case 'menu': return ['Press 1, 2 or 3 to pick your rival · 4: the ends · 5: last-stone problems · Enter or click to start', mute];
     case 'aim':
       // Once the player moves the broom, the first line says how to get the skip's call back.
       if (g.userChanged && g.suggestion) return [`C: back to the skip's call, ${g.suggestion.call.label}`, `Mouse: broom · W/S: weight · Q/E: turn · hold the left button to slide · V: two best shots · ${mute}`, '#ffd25a'];
@@ -137,7 +143,7 @@ export function drawFrame(ctx, g, dt) {
     ctx.fillStyle = '#ffd25a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'right';
     ctx.fillText('HOUSE CAM · H for the full view', W - 14, H - 15);
   }
-  if (g.phase === 'menu') drawStartMenu(ctx, g.opts, 0);
+  if (g.phase === 'menu') drawStartMenu(ctx, g.opts, LAST_STONE_PROBLEMS.length);
   // The idea, at the foot of the side column, clear of the crowd and the ice
   if (!LAYOUT.houseCam) {
     const r = LAYOUT.idea;
