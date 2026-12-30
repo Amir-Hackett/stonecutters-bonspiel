@@ -1,6 +1,7 @@
 // The skip's decision, shown: of every shot worth calling, the best draw and the best hit, each
 // played out on a copy of the sheet as thrown perfectly, with what it would leave in the house.
 // The shadow is in the copy too, so a draw that finishes in the shade bends as it will for real.
+// Press V while aiming to see the two; C takes the skip's own call.
 
 import { copySheet, deliverStone, runUntilRest } from './simulate-shot.js';
 import { applyDeliveryRules, snapshotStones } from './rules-hog-backline-free-guard-zone.js';

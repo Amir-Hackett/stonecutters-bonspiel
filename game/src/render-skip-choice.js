@@ -1,5 +1,5 @@
 // The skip's choice drawn on the ice: two real shots, each as its full path and a ghost stone where
-// it would rest, labelled with what it leaves in the house.
+// it would rest, labelled with what it leaves in the house (A in cyan, B in orange, never on a stone).
 
 import { toScreen, LAYOUT } from './camera-and-layout.js';
 import { STONE_RADIUS } from './sheet-geometry.js';

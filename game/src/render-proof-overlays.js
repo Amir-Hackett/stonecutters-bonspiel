@@ -157,7 +157,7 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allSto
   measured.forEach((m) => { if (countingIds.includes(m.stone.id) && labelled.size < 3) labelled.add(m.stone.id); });
   const stopper = measured.find((m) => !countingIds.includes(m.stone.id));
   if (labelAll && stopper && labelled.size < 3) labelled.add(stopper.stone.id);
-  const size = LAYOUT.houseCam ? 26 : 17;
+  const size = LAYOUT.houseCam ? 40 : 17; // the replays are seen small: their few labels are big
   measured.forEach((m, i) => {
     const [x, y] = toScreen(cam, m.stone.x, m.stone.y);
     const counts = countingIds.includes(m.stone.id);
@@ -174,7 +174,9 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allSto
       // The label stands outside the twelve-foot on a leader line, clear of every stone.
       let dx = x - bx; let dy = y - by; let len = Math.hypot(dx, dy);
       if (len < 1) { dx = 1; dy = 0; len = 1; }
-      const text = `${counts ? `COUNTS #${i + 1} · ` : `BEST ${m.team === 0 ? 'RED' : 'GOLD'} · `}${m.distance.toFixed(2)} m`;
+      const text = LAYOUT.houseCam
+        ? `${counts ? `#${i + 1}` : m.team === 0 ? 'RED' : 'GOLD'} ${m.distance.toFixed(2)} m`
+        : `${counts ? `COUNTS #${i + 1} · ` : `BEST ${m.team === 0 ? 'RED' : 'GOLD'} · `}${m.distance.toFixed(2)} m`;
       g.font = `800 ${size}px system-ui, sans-serif`;
       const w = g.measureText(text).width + 14;
       let lx; let ly;

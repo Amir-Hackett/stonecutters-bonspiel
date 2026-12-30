@@ -55,8 +55,8 @@ export function drawQuarryShadow(g, cam, depth, t = 0) {
   g.fillRect(v.x, v.y, v.w, v.h);
   g.globalCompositeOperation = 'screen';
   const fire = g.createLinearGradient(v.x, v.y + v.h, v.x + v.w * 0.7, v.y);
-  fire.addColorStop(0, 'rgba(255,130,100,0.6)');
-  fire.addColorStop(1, 'rgba(255,200,90,0.5)');
+  fire.addColorStop(0, 'rgba(255,150,120,0.7)');
+  fire.addColorStop(1, 'rgba(255,215,120,0.7)');
   g.fillStyle = fire;
   g.fillRect(v.x, v.y, v.w, v.h);
   // The rings and lines keep their own colours in the sun, just warmed
@@ -108,6 +108,32 @@ export function drawQuarryShadow(g, cam, depth, t = 0) {
     glow.addColorStop(1, 'rgba(255,120,40,0)');
     g.fillStyle = glow;
     g.fillRect(fx - r, ledgeY - 10, r * 2, r + 20);
+  }
+  g.restore();
+}
+
+/** The ledge and its crowd in the same light as the ice: warm low sun early, cold blue late, with
+ *  the fire barrels and the lantern lighting the people around them as the dusk comes down. */
+export function drawLedgeLight(g, dusk) {
+  const v = LAYOUT.view; const h = LAYOUT.ledge;
+  if (h <= 0) return;
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  const mix = (a, b) => a.map((c, i) => Math.round(c + (b[i] - c) * dusk));
+  const [r1, g1, b1] = mix([255, 214, 170], [112, 124, 186]);
+  const [r2, g2, b2] = mix([255, 196, 160], [92, 104, 170]);
+  const lg = g.createLinearGradient(0, v.y, 0, v.y + h);
+  lg.addColorStop(0, `rgb(${r1},${g1},${b1})`); lg.addColorStop(1, `rgb(${r2},${g2},${b2})`);
+  g.fillStyle = lg;
+  g.fillRect(v.x, v.y, v.w, h);
+  g.globalCompositeOperation = 'screen';
+  for (const [fx, k] of [[232, 1], [652, 1], [748, 0.6]]) {
+    const r = 70 + 80 * dusk;
+    const glow = g.createRadialGradient(fx, v.y + h * 0.65, 4, fx, v.y + h * 0.65, r);
+    glow.addColorStop(0, `rgba(255,150,60,${(0.25 + 0.45 * dusk) * k})`);
+    glow.addColorStop(1, 'rgba(255,120,40,0)');
+    g.fillStyle = glow;
+    g.fillRect(fx - r, v.y, r * 2, h);
   }
   g.restore();
 }

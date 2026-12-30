@@ -4,7 +4,7 @@
 import { W, H, LAYOUT, easeCamera, toScreen, setHouseCam } from './camera-and-layout.js';
 import { drawQuarry, drawDuskLight } from './render-quarry-rink.js';
 import { drawQuarryLedge, drawLedgeShadowsOnIce } from './render-quarry-ledge-and-crowd.js';
-import { drawQuarryShadow, drawStoneSunlight, drawStoneGlints, duskOf } from './render-quarry-shadow.js';
+import { drawQuarryShadow, drawStoneSunlight, drawStoneGlints, duskOf, drawLedgeLight } from './render-quarry-shadow.js';
 import { STONE_RADIUS } from './sheet-geometry.js';
 import { drawSheet, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
 import { drawSweepers, drawSkip, sweeperSpots, drawCelebration } from './render-sweepers.js';
@@ -129,6 +129,7 @@ export function drawFrame(ctx, g, dt) {
   for (const h of g.hitFlash) drawContactFlash(ctx, cam, h, h.age);
   if (g.overlayTags) for (const tg of g.overlayTags) { const [x, y] = toScreen(cam, tg.x, tg.y); drawTag(ctx, x + (tg.dx || 0), y + (tg.dy || 0), tg.text, tg.bg, tg.fg || '#111', tg.size || 15); }
   drawQuarryLedge(ctx, cam, t);
+  drawLedgeLight(ctx, duskOf(shade));
   ctx.restore();
   if (g.phase === 'slide') drawSlideMeter(g, ctx);
   if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub, g.banner.caption);
