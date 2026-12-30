@@ -39,17 +39,10 @@ function paintIce() {
     g.fillStyle = d;
     g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  // A few frozen bubbles and hairline cracks
+  // A few frozen bubbles
   for (let i = 0; i < 160; i++) {
     g.strokeStyle = 'rgba(110,150,175,0.25)'; g.lineWidth = 1;
     g.beginPath(); g.arc(r() * c.width, r() * c.height, 1 + r() * 2.5, 0, Math.PI * 2); g.stroke();
-  }
-  g.strokeStyle = 'rgba(120,160,185,0.30)'; g.lineWidth = 1;
-  for (let i = 0; i < 22; i++) {
-    let x = r() * c.width; let y = r() * c.height; let a = r() * Math.PI * 2;
-    g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < 6; k++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * (10 + r() * 30); y += Math.sin(a) * (10 + r() * 30); g.lineTo(x, y); }
-    g.stroke();
   }
   // Pebble
   for (let i = 0; i < 30000; i++) {
@@ -105,7 +98,7 @@ function drawBrushTrailSegment(g, cam, a, b, i) {
   const dx = bx - ax; const dy = by - ay; const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len; const ny = dx / len;
   g.save();
-  g.lineCap = 'round';
+  g.lineCap = 'butt'; // round caps pile up into a blob where the stone slows
   g.strokeStyle = 'rgba(190,235,255,0.55)';
   g.lineWidth = 0.62 * s;
   g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
@@ -149,6 +142,7 @@ export function drawPaths(g, cam, stones, focusId, struckIds = []) {
       pts.forEach((p, i) => { const [x, y] = toScreen(cam, p.x, p.y); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
       g.stroke(); g.setLineDash([]);
     }
+    if (!focus) continue; // only the stone in play draws its path: the house stays clean
     for (let i = 1; i < st.trail.length; i++) {
       const a = st.trail[i - 1];
       const b = st.trail[i];

@@ -19,11 +19,18 @@ const DERRICK_X = 905;
 let crowd = null;
 function makeCrowd() {
   const r = seededRandom(77);
-  const spots = [36, 88, 140, 186, 290, 338, 386, 520, 568, 610, 712, 760, 808, 852, 960, 1000];
-  return spots.map((x) => ({
-    x: x + (r() - 0.5) * 8, lift: r() * 6, coat: r.pick(COATS), hat: r.pick(HATS),
+  // Fewer, larger people: a back row up on the high blocks and a front row on the ledge, overlapping,
+  // each with a pose of their own
+  const spots = [
+    [70, 0, 'lantern'], [168, 0, 'pockets'], [330, 0, 'point'], [560, 0, 'lantern'], [760, 0, 'pockets'], [990, 0, 'point'],
+    [30, 1, 'lean'], [112, 1, 'arms'], [300, 1, 'lean'], [372, 1, 'pockets'], [520, 1, 'arms'], [608, 1, 'lean'],
+    [720, 1, 'lantern'], [806, 1, 'arms'], [960, 1, 'lean'],
+  ];
+  return spots.map(([x, row, pose]) => ({
+    x: x + (r() - 0.5) * 10, row, pose, scale: row ? 1.25 + r() * 0.15 : 0.95 + r() * 0.1,
+    lift: r() * 6, coat: r.pick(COATS), hat: r.pick(HATS),
     scarf: r() < 0.5 ? '#c8402a' : '#e0c040', skin: r.pick(['#e8c4a0', '#c99a78', '#8a5c3e', '#f0d0b0']),
-    phase: r() * 6.28, cheer: 0, standing: r() < 0.35,
+    phase: r() * 6.28, cheer: 0, standing: true,
   }));
 }
 
@@ -35,6 +42,7 @@ export function crowdReact(amount) {
 
 /** The screen y of the sheet's top boards: the ledge fills the view above it. */
 function ledgeBottom(cam) {
+  if (LAYOUT.ledge > 0) return LAYOUT.view.y + LAYOUT.ledge - 6;
   return toScreen(cam, 0, -SHEET.halfWidth)[1] - 8;
 }
 
@@ -85,20 +93,44 @@ function drawPerson(g, p, x, feet, t) {
   // Arms: up and waving when the crowd cheers, hands to the head when it groans
   g.strokeStyle = p.coat; g.lineWidth = 8; g.lineCap = 'round';
   g.beginPath();
-  if (cheer) {
+  const pose = cheer && p.pose !== 'lantern' ? 'arms' : groan ? 'groan' : p.pose;
+  const hands = [];
+  if (pose === 'arms') {
     const wave = Math.sin(t * 10 + p.phase) * 4;
-    g.moveTo(x - 12, top + 24); g.lineTo(x - 20 + wave, top + 2);
-    g.moveTo(x + 12, top + 24); g.lineTo(x + 20 - wave, top + 2);
-  } else if (groan) {
+    g.moveTo(x - 12, top + 24); g.lineTo(x - 20 + wave, top + 2); hands.push([x - 20 + wave, top + 1]);
+    g.moveTo(x + 12, top + 24); g.lineTo(x + 20 - wave, top + 2); hands.push([x + 20 - wave, top + 1]);
+  } else if (pose === 'groan') {
     g.moveTo(x - 12, top + 24); g.lineTo(x - 9, top + 8);
     g.moveTo(x + 12, top + 24); g.lineTo(x + 9, top + 8);
+  } else if (pose === 'lantern') {
+    // One arm holds a lantern out over the edge; lifted high when the crowd cheers
+    const ly = cheer ? top + 4 : top + 30;
+    g.moveTo(x - 13, top + 24); g.lineTo(x - 8, top + h - 16);
+    g.moveTo(x + 12, top + 24); g.lineTo(x + 24, ly);
+    hands.push([x + 24, ly]);
+  } else if (pose === 'point') {
+    g.moveTo(x - 13, top + 24); g.lineTo(x - 8, top + h - 16);
+    g.moveTo(x + 12, top + 24); g.lineTo(x + 30, top + 34); hands.push([x + 31, top + 35]);
+  } else if (pose === 'lean') {
+    // Leaning over the rock edge, hands on the block in front
+    g.moveTo(x - 12, top + 26); g.lineTo(x - 14, top + h - 8);
+    g.moveTo(x + 12, top + 26); g.lineTo(x + 14, top + h - 8);
   } else {
     g.moveTo(x - 13, top + 24); g.lineTo(x - 8, top + h - 16);
     g.moveTo(x + 13, top + 24); g.lineTo(x + 8, top + h - 16);
   }
   g.stroke();
   g.fillStyle = '#2a1d14'; // mittens
-  if (cheer) { g.beginPath(); g.arc(x - 20, top + 1, 4, 0, 7); g.arc(x + 20, top + 1, 4, 0, 7); g.fill(); }
+  for (const [hx, hy] of hands) { g.beginPath(); g.arc(hx, hy, 4, 0, 7); g.fill(); }
+  if (pose === 'lantern') {
+    const [lx, ly] = hands[0];
+    const glow = g.createRadialGradient(lx, ly + 10, 1, lx, ly + 10, 26);
+    glow.addColorStop(0, 'rgba(255,210,120,0.8)'); glow.addColorStop(1, 'rgba(255,170,60,0)');
+    g.fillStyle = glow; g.fillRect(lx - 26, ly - 16, 52, 52);
+    g.strokeStyle = '#222'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx, ly + 4); g.stroke();
+    g.fillStyle = '#3a2a18'; g.fillRect(lx - 5, ly + 4, 10, 3); g.fillRect(lx - 5, ly + 16, 10, 3);
+    g.fillStyle = '#ffd77a'; g.fillRect(lx - 4, ly + 7, 8, 9);
+  }
   // Scarf
   g.fillStyle = p.scarf;
   g.fillRect(x - 11, top + 16, 22, 6);
@@ -251,10 +283,20 @@ export function drawQuarryLedge(g, cam, t) {
   }
   drawDerrickFoot(g, DERRICK_X, feet, v.y + 4);
   drawCarvedStone(g, CARVED_STONE_X, feet);
-  for (const p of crowd) {
-    if (p.x > v.x + v.w - 10) continue;
-    p.cheer *= 0.994;
-    drawPerson(g, p, p.x, feet - p.lift * 0.3, t);
+  // Back row up on the high blocks first, then the front row larger and overlapping them;
+  // the leaners tip forward over the edge
+  for (const row of [0, 1]) {
+    for (const p of crowd) {
+      if (p.row !== row || p.x > v.x + v.w - 10) continue;
+      p.cheer *= 0.994;
+      const base = row ? feet + 6 : frontTop + 8;
+      g.save();
+      g.translate(p.x, base - p.lift);
+      if (p.pose === 'lean' && !(p.cheer > 0.25)) g.rotate(0.22);
+      g.scale(p.scale, p.scale);
+      drawPerson(g, p, 0, 0, t);
+      g.restore();
+    }
   }
   for (const x of FIRES) drawFireBarrel(g, x, feet, t);
 }

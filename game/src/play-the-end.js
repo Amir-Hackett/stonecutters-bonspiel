@@ -7,10 +7,11 @@ import { stoneSpeed, stoneRpm } from './stone-slide-and-curl.js';
 import { STEP, deliverStone, stepSheet, restingPointAlone, restingPointFrom } from './simulate-shot.js';
 import { SWEEP, copyPolishMap } from './sweeping-bends-the-line.js';
 import { shadowDepth, shadeAt } from './quarry-shadow-on-the-ice.js';
+import { bestDrawAndHit } from './skip-weighs-two-shots.js';
 import { snapshotStones, applyDeliveryRules } from './rules-hog-backline-free-guard-zone.js';
 import { scoreTheEnd, shotStone } from './score-the-end.js';
 import { newMatch, teamToThrow, stoneNumberFor, stonesLeft, closeEnd, endIsComplete, isLastStone } from './hammer-and-last-stone.js';
-import { planNextShot, throwWithError, RIVAL_SKIPS, planForTheEnd, describeCall } from './opponent-plans-its-end.js';
+import { planNextShot, throwWithError, RIVAL_SKIPS, planForTheEnd, shortPlan, describeCall } from './opponent-plans-its-end.js';
 import { weightName, WEIGHT_MIN, WEIGHT_MAX } from './shot-calls-and-weights.js';
 import { makeCamera } from './camera-and-layout.js';
 import { seededRandom } from './seeded-random.js';
@@ -61,7 +62,7 @@ function broomFor(shot) {
   return { x, y: Math.tan(shot.angle) * (x - SHEET.releaseX) };
 }
 
-function planContext(g, team, skip) {
+export function planContext(g, team, skip) {
   const m = g.match;
   const left = stonesLeft(m);
   return {
@@ -113,6 +114,7 @@ export function throwStone(g, team, shot) {
   g.before = snapshotStones(m.sheet.stones);
   g.thrownBefore = m.stoneInEnd;
   g.thrownShot = shot;
+  g.choice = null;
   g.thrown = deliverStone(m.sheet, team, stoneNumberFor(m.stoneInEnd), shot);
   g.unswept = restingPointAlone(copyPolishMap(m.sheet.polish), shot);
   g.nowLine = g.unswept;
@@ -243,6 +245,11 @@ export function gameAction(g, a) {
   if (a.type === 'fast') { g.fast = a.on; return; }
   if (a.type === 'sweep') { g.sweepHeld = a.on; return; }
   if (a.type === 'houseCam') { g.houseCam = !g.houseCam; return; }
+  if (a.type === 'details') { g.showDetails = !g.showDetails; return; }
+  if (a.type === 'compare' && g.phase === 'aim') {
+    g.choice = g.choice ? null : bestDrawAndHit(g.match.sheet, planContext(g, PLAYER, PLAYER_SKIP));
+    return;
+  }
   if (g.phase === 'menu') {
     if (a.type === 'menuPick') {
       if (a.value <= 3) g.opts.rival = a.value - 1;
@@ -339,8 +346,13 @@ export function readout(g) {
     rivalName: g.rival.name, rivalStyle: g.rival.style, rivalMotto: g.rival.motto,
     rivalMood: g.rivalMood, rivalBeard: g.rival.style !== 'Finesse',
     rivalPlan: planForTheEnd(m.hammer === RIVAL, m.totals[RIVAL] - m.totals[PLAYER], m.ends - m.end + 1),
+    rivalShortPlan: shortPlan(m.hammer === RIVAL, m.totals[RIVAL] - m.totals[PLAYER], m.ends - m.end + 1),
     house: res.measured.map((h) => ({ team: h.team, number: h.stone.number, distance: h.distance, counting: res.counting.includes(h.stone.id) })),
     result: res,
     left,
+    team,
+    shadeDepth: m.sheet.polish.shade || 0,
+    // Will the called stone come to rest in the shade (where it curls more)?
+    calledInShade: g.predicted ? shadeAt(m.sheet.polish.shade, g.predicted.x, g.predicted.y) > 0.5 : false,
   };
 }

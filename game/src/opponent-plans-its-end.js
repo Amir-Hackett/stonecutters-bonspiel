@@ -154,6 +154,12 @@ export function planForTheEnd(hasHammer, scoreDiff, endsLeft) {
   return 'Plan: no hammer: centre guard, steal or force 1';
 }
 
+/** The plan in a few words for one line: "take 2 or blank". */
+export function shortPlan(hasHammer, scoreDiff, endsLeft) {
+  if (hasHammer) return scoreDiff < 0 && endsLeft <= 2 ? 'Fill the house, take 2' : 'Corners open, take 2';
+  return scoreDiff > 0 && endsLeft <= 2 ? 'Hit everything, force 1' : 'Centre guard, steal';
+}
+
 /** Short label for a call, as the slate shows it. */
 export function describeCall(call) {
   if (call.hit) {

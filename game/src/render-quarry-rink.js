@@ -61,7 +61,7 @@ export function drawQuarry(g, cam, t) {
   // Beyond the far boards: the quarry face, the derrick and two fire barrels
   const [farX] = toScreen(cam, SHEET.boardsX + 0.05, 0);
   if (farX < W) {
-    g.fillStyle = '#2a2523';
+    g.fillStyle = 'rgba(30,24,22,0.25)'; // the cut face shows through, a shade darker
     g.fillRect(farX, v.y, W - farX, v.h);
     for (const [bx, by] of [[farX + 30, top + 40], [farX + 30, bottom - 40]]) {
       const flick = 0.75 + Math.sin(t * 13 + bx) * 0.12 + Math.sin(t * 7.1) * 0.1;

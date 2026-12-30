@@ -151,7 +151,7 @@ export function drawContactFlash(g, cam, hit, age) {
 export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allStones = []) {
   const [bx, by] = toScreen(cam, SHEET.teeX, 0);
   const v = LAYOUT.view;
-  const placed = [{ x: v.x, y: v.y, w: LAYOUT.houseCam ? 900 : 480, h: 80 }]; // keep clear of the banner
+  const placed = [{ x: v.x, y: v.y, w: LAYOUT.houseCam ? 900 : 480, h: LAYOUT.ledge + 84 }]; // keep clear of the banner
   // Label at most three stones: the counting ones, then the other side's best that stops the count
   const labelled = new Set();
   measured.forEach((m) => { if (countingIds.includes(m.stone.id) && labelled.size < 3) labelled.add(m.stone.id); });
@@ -183,9 +183,10 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allSto
         const right = dx >= 0;
         lx = right ? bx + 1.829 * cam.scale + 18 : bx - 1.829 * cam.scale - 18 - w;
         lx = Math.max(v.x + 10, Math.min(v.x + v.w - w - 10, lx));
-        ly = Math.max(v.y + 110, Math.min(v.y + v.h - 50, y + size / 2));
+        const minY = v.y + LAYOUT.ledge + 40;
+        ly = Math.max(minY, Math.min(v.y + v.h - 50, y + size / 2));
         for (let k = 0; k < 12 && placed.some((p) => lx < p.x + p.w && lx + w > p.x && ly - size < p.y + p.h + 6 && ly + 12 > p.y); k++) ly += size + 18;
-        if (ly > v.y + v.h - 50) ly = v.y + 110;
+        if (ly > v.y + v.h - 50) ly = minY;
         placed.push({ x: lx, y: ly - size, w, h: size + 12 });
       } else {
         const out = (1.829 + 0.35) * cam.scale;
@@ -207,9 +208,10 @@ export function drawBanner(g, text, colour, sub, caption) {
     g.font = '900 46px system-ui, sans-serif';
     const w = g.measureText(caption).width + 48;
     g.fillStyle = 'rgba(15,12,10,0.86)';
-    g.beginPath(); g.roundRect(v.x + 18, v.y + 10, w, 66, 10); g.fill();
+    const top = v.y + LAYOUT.ledge + 10;
+    g.beginPath(); g.roundRect(v.x + 18, top, w, 66, 10); g.fill();
     g.fillStyle = colour; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.fillText(caption, v.x + 42, v.y + 60);
+    g.fillText(caption, v.x + 42, top + 50);
     return;
   }
   g.font = '700 15px system-ui, sans-serif';
@@ -217,7 +219,7 @@ export function drawBanner(g, text, colour, sub, caption) {
   g.font = '900 30px system-ui, sans-serif';
   const w = Math.max(g.measureText(text).width, subW) + 40;
   const x = v.x + 18;
-  const y = v.y + 8;
+  const y = v.y + LAYOUT.ledge + 8;
   g.fillStyle = 'rgba(15,12,10,0.82)';
   g.beginPath(); g.roundRect(x, y, w, sub ? 66 : 44, 8); g.fill();
   g.fillStyle = colour; g.textAlign = 'left'; g.textBaseline = 'alphabetic';

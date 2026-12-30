@@ -9,6 +9,10 @@ import { createGame, beginMatch, throwStone, runSteps, nextStone, finishEnd, PLA
 import { throwWithError } from './opponent-plans-its-end.js';
 import { copySheet, runUntilRest, deliverStone } from './simulate-shot.js';
 import { shotStone } from './score-the-end.js';
+import { bestDrawAndHit } from './skip-weighs-two-shots.js';
+import { leaves } from './render-skip-choice.js';
+import { crowdReact } from './render-quarry-ledge-and-crowd.js';
+import { planContext } from './play-the-end.js';
 
 /** Throw the stone that is up, as its skip called it, with the thrower's seeded miss. */
 function throwCalled(g) {
@@ -43,7 +47,7 @@ export function sceneFromUrl(params) {
   if (shot === 'cover') {
     playToEnd(g, Number(params.get('end') || 4));
     // Play on to a Red stone late in the end with stones of both colours in the house.
-    while (!(teamToThrow(g.match) === PLAYER && g.match.stoneInEnd >= 9 && (g.call.kind === 'draw' || g.call.kind === 'freeze'))) {
+    for (let tries = 0; tries < 160 && !g.match.over && !(teamToThrow(g.match) === PLAYER && g.match.stoneInEnd >= Number(params.get('stone') || 9) && (g.call.kind === 'draw' || g.call.kind === 'freeze')); tries++) {
       playOneStone(g);
       if (g.phase === 'endScore') finishEnd(g);
     }
@@ -94,11 +98,36 @@ export function sceneFromUrl(params) {
       caption: `${name(g.thrown).toUpperCase()} HITS ${name(before).toUpperCase()} · ${name(after).toUpperCase()} NOW SHOT`,
       t: 0,
     };
-  } else if (shot === 'end') {
-    playToEnd(g, 3);
-    while (g.phase !== 'endScore') playOneStone(g);
+  } else if (shot === 'choice') {
+    // A Red stone late in an end, with stones of both colours in the house and the shadow across
+    // it: the skip's two best shots, a draw and a hit, played out with what each would leave.
+    playToEnd(g, Number(params.get('end') || 4));
+    const minStone = Number(params.get('stone') || 9);
+    for (let tries = 0; tries < 120; tries++) {
+      const m = g.match;
+      const inHouse = m.sheet.stones.filter((s) => s.inPlay && Math.hypot(s.x - SHEET.teeX, s.y) < 1.98);
+      if (teamToThrow(m) === PLAYER && m.stoneInEnd >= minStone && inHouse.some((s) => s.team === PLAYER) && inHouse.some((s) => s.team !== PLAYER)) {
+        const options = bestDrawAndHit(m.sheet, planContext(g, PLAYER, PLAYER_SKIP));
+        if (options.length === 2 && leaves(options[0].count) !== leaves(options[1].count)) { g.choice = options; break; }
+      }
+      playOneStone(g);
+      if (g.phase === 'endScore') finishEnd(g);
+    }
+    g.hitFlash = [];
+    g.thrown = null;
     g.houseCam = true;
-    g.camTarget = { cx: SHEET.teeX - 0.25, scale: 168, cy: -0.45 };
+    g.camTarget = { cx: SHEET.teeX - 1.2, scale: 118, cy: -0.1 };
+    if (g.choice) g.banner = { text: 'THE CALL', colour: '#fff6d8', caption: 'YOUR CALL: A DRAW OR B HIT?', t: 0 };
+  } else if (shot === 'end') {
+    playToEnd(g, Number(params.get('end') || 3));
+    while (g.phase !== 'endScore') playOneStone(g);
+    crowdReact(1);
+    const r = g.endResult;
+    const scorer = r.team === PLAYER ? 'RED' : 'GOLD';
+    if (!r.blank) g.banner = { ...g.banner, caption: r.team === g.match.hammer ? `LAST STONE: ${scorer} SCORES ${r.points} WITH THE HAMMER` : `LAST STONE: ${scorer} STEALS ${r.points}` };
+    g.hitFlash = [];
+    g.houseCam = true;
+    g.camTarget = { cx: SHEET.teeX - 0.9, scale: 108, cy: -0.4 };
   }
   Object.assign(g.cam, { cx: g.camTarget.cx, cy: g.camTarget.cy || 0, scale: g.camTarget.scale });
   g.frozen = true;

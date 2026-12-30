@@ -45,6 +45,8 @@ export function attachDeliveryControls(canvas, game) {
     else if (k === 'f') game.action({ type: 'fast', on: true });
     else if (k === 'm') game.action({ type: 'mute' });
     else if (k === 'h') game.action({ type: 'houseCam' });
+    else if (k === 'tab') { e.preventDefault(); game.action({ type: 'details' }); }
+    else if (k === 'v') game.action({ type: 'compare' });
     else if (k === 'enter') game.action({ type: 'continue' });
     else if (k >= '1' && k <= '4') game.action({ type: 'menuPick', value: Number(k) });
   });

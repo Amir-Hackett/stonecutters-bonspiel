@@ -20,7 +20,7 @@ const PLAY_LAYOUT = {
 };
 
 /** House cam (H, and the replays): the whole frame under the scoreboard is the ice. */
-const HOUSE_CAM_LAYOUT = { ...PLAY_LAYOUT, view: { x: 0, y: 80, w: W, h: H - 80 }, ledge: 0, houseCam: true };
+const HOUSE_CAM_LAYOUT = { ...PLAY_LAYOUT, view: { x: 0, y: 80, w: W, h: H - 80 }, ledge: 118, houseCam: true };
 
 export const LAYOUT = { ...PLAY_LAYOUT };
 

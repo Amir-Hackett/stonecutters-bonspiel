@@ -25,10 +25,11 @@ function drawPerson(g, cam, body, broom, travel, col, lean, stride) {
   for (const k of [-1, 1]) {
     // Feet planted behind the body (away from the broom), spread along the line of travel
     const bx0 = -fx / fl; const by0 = -fy / fl;
-    const reach = 0.36 * k + stride * 0.1 * k;
-    const hip = { x: body.x + travel.x * 0.1 * k + bx0 * 0.12, y: body.y + travel.y * 0.1 * k + by0 * 0.12 };
-    const foot = { x: body.x + travel.x * reach + bx0 * 0.5, y: body.y + travel.y * reach + by0 * 0.5 };
-    const knee = { x: (hip.x + foot.x) / 2 + travel.x * 0.12 * k, y: (hip.y + foot.y) / 2 + travel.y * 0.12 * k };
+    // A short stride under the body: one foot leads, one trails, knees bent forward over the toes
+    const reach = 0.17 * k + stride * 0.09;
+    const hip = { x: body.x + travel.x * 0.07 * k + bx0 * 0.1, y: body.y + travel.y * 0.07 * k + by0 * 0.1 };
+    const foot = { x: body.x + travel.x * reach + bx0 * 0.3, y: body.y + travel.y * reach + by0 * 0.3 };
+    const knee = { x: (hip.x + foot.x) / 2 - bx0 * 0.09, y: (hip.y + foot.y) / 2 - by0 * 0.09 };
     const [h1, h2] = P(hip.x, hip.y); const [k1, k2] = P(knee.x, knee.y); const [f1, f2] = P(foot.x, foot.y);
     g.strokeStyle = '#1c1f2a'; g.lineWidth = 0.17 * s;
     g.beginPath(); g.moveTo(h1, h2); g.lineTo(k1, k2); g.lineTo(f1, f2); g.stroke();
@@ -40,10 +41,11 @@ function drawPerson(g, cam, body, broom, travel, col, lean, stride) {
     g.beginPath(); g.ellipse(f1 + Math.cos(dir) * 0.05 * s, f2 + Math.sin(dir) * 0.05 * s, 0.04 * s, 0.025 * s, dir, 0, Math.PI * 2); g.fill();
   }
   // Broom: a stout handle from the hands to a head as wide as the stone, across its path
-  const lean2 = 0.07 * lean;
-  const hand1 = { x: body.x + fx * 0.36 + ax * 0.08, y: body.y + fy * 0.36 + ay * 0.08 };
-  const hand2 = { x: body.x + fx * 0.62 - ax * 0.02, y: body.y + fy * 0.62 - ay * 0.02 };
-  const [h1x, h1y] = P(body.x + fx * 0.2, body.y + fy * 0.2);
+  // Weight over the broom: the shoulders lean toward it; both hands on the one shaft
+  const lean2 = 0.1 + 0.08 * lean;
+  const hand1 = { x: body.x + fx * 0.32, y: body.y + fy * 0.32 };
+  const hand2 = { x: body.x + fx * 0.56, y: body.y + fy * 0.56 };
+  const [h1x, h1y] = P(body.x + fx * 0.22, body.y + fy * 0.22);
   const [bx, by] = P(broom.x, broom.y);
   g.strokeStyle = '#3a2614'; g.lineWidth = 0.07 * s;
   g.beginPath(); g.moveTo(h1x, h1y); g.lineTo(bx, by); g.stroke();
@@ -110,23 +112,25 @@ export function drawSweepers(g, cam, stone, sweeping, t) {
   for (const side of [-1, 1]) {
     const phase = side > 0 ? stroke : -stroke;
     // Each sweeper scrubs across the path just in front of the stone; idle brooms ride ahead.
-    const ahead = sweeping ? 0.34 + (side > 0 ? 0.2 : 0) : 0.7;
-    const across = sweeping ? phase * 0.14 + side * 0.03 : side * 0.32;
+    const ahead = sweeping ? 0.42 + (side > 0 ? 0.22 : 0) : 0.75;
+    const across = sweeping ? phase * 0.12 + side * 0.03 : side * 0.3;
     const broom = { x: stone.x + ux * ahead - uy * across, y: stone.y + uy * ahead + ux * across };
     const walk = Math.sin(t * 6 + side * 1.7);
-    const body = { x: stone.x + ux * (0.5 + (side > 0 ? 0.3 : 0)) - uy * side * 0.95, y: stone.y + uy * (0.5 + (side > 0 ? 0.3 : 0)) + ux * side * 0.95 };
-    drawPerson(g, cam, body, broom, { x: ux, y: uy }, col, sweeping ? 1 : 0.2, walk);
+    drawPerson(g, cam, sweeperBody(stone, side), broom, { x: ux, y: uy }, col, sweeping ? 1 : 0.2, walk);
   }
+}
+
+/** Where a sweeper walks: ahead of the stone and to one side, clear of its line. */
+function sweeperBody(stone, side) {
+  const v = Math.hypot(stone.vx, stone.vy) || 1;
+  const ux = stone.vx / v; const uy = stone.vy / v;
+  const along = 0.75 + (side > 0 ? 0.35 : 0);
+  return { x: stone.x + ux * along - uy * side * 0.82, y: stone.y + uy * along + ux * side * 0.82 };
 }
 
 /** Where the two sweepers stand beside a running stone, as circles labels must keep clear of. */
 export function sweeperSpots(stone) {
-  const v = Math.hypot(stone.vx, stone.vy) || 1;
-  const ux = stone.vx / v; const uy = stone.vy / v;
-  return [-1, 1].map((side) => {
-    const along = 0.5 + (side > 0 ? 0.3 : 0);
-    return { x: stone.x + ux * along - uy * side * 0.95, y: stone.y + uy * along + ux * side * 0.95, rad: 0.75, inPlay: true };
-  });
+  return [-1, 1].map((side) => ({ ...sweeperBody(stone, side), rad: 0.62, inPlay: true }));
 }
 
 /** The skip in the house, broom held out on the ice where the thrower should aim. */

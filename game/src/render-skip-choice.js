@@ -1,0 +1,50 @@
+// The skip's choice drawn on the ice: two real shots, each as its full path and a ghost stone where
+// it would rest, labelled with what it leaves in the house.
+
+import { toScreen, LAYOUT } from './camera-and-layout.js';
+import { STONE_RADIUS } from './sheet-geometry.js';
+import { freeLabelSpot, drawTag } from './render-proof-overlays.js';
+
+const OPTION_COLOURS = ['#2fd0ff', '#ff8a3a'];
+
+/** What a shot leaves, in a few words: "Red sits 2", "Gold sits 1", "blank". */
+export function leaves(count) {
+  if (count.blank || !count.points) return 'house empty';
+  return `${count.team === 0 ? 'Red' : 'Gold'} sits ${count.points}`;
+}
+
+export function drawSkipChoice(g, cam, options, stones) {
+  const placed = [{ x: LAYOUT.view.x, y: LAYOUT.view.y, w: 1000, h: LAYOUT.ledge + 84 }];
+  const labels = [];
+  options.forEach((o, i) => {
+    const col = OPTION_COLOURS[i];
+    // The path, bold, with a dark casing so it reads on sun and on shade
+    for (const [w, c] of [[8, 'rgba(10,20,40,0.55)'], [4.5, col]]) {
+      g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      o.path.forEach((p, k) => { const [x, y] = toScreen(cam, p.x, p.y); if (k) g.lineTo(x, y); else g.moveTo(x, y); });
+      g.stroke();
+    }
+    // Ghost stone where it would rest (if it stays in play)
+    if (o.rest.inPlay) {
+      const [x, y] = toScreen(cam, o.rest.x, o.rest.y);
+      const r = STONE_RADIUS * cam.scale;
+      g.fillStyle = 'rgba(255,255,255,0.35)';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = col; g.lineWidth = 4; g.setLineDash([6, 4]);
+      g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+    }
+    labels.push(o);
+  });
+  // Labels after the paths so no path crosses a label
+  labels.forEach((o, i) => {
+    const text = `${'AB'[i]} · ${o.label}: ${leaves(o.count)}`;
+    g.font = '900 22px system-ui, sans-serif';
+    const w = g.measureText(text).width + 14;
+    const anchor = o.rest.inPlay ? o.rest : o.path[Math.max(0, o.path.length - 12)];
+    const [ax, ay] = toScreen(cam, anchor.x, anchor.y);
+    const [lx, ly] = freeLabelSpot(g, cam, stones.concat(o.rest.inPlay ? [o.rest] : []), ax - w / 2, ay + (i ? 40 : -30), w, 22, false, placed);
+    drawTag(g, lx, ly, text, OPTION_COLOURS[i], '#0b1420', 22);
+  });
+}

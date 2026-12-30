@@ -11,6 +11,8 @@ import { drawClubScoreboard } from './render-club-scoreboard.js';
 import { drawShotSlate, drawHouseSlate, drawControlHint, drawSkipFace } from './render-skip-slate.js';
 import { drawCalledLine, drawSweptAgainstUnswept, drawContactFlash, drawHouseMeasure, drawBanner, drawTag } from './render-proof-overlays.js';
 import { drawWholeSheetStrip } from './render-whole-sheet-strip.js';
+import { drawSideColumn } from './render-side-column.js';
+import { drawSkipChoice } from './render-skip-choice.js';
 import { TEAM_NAMES, teamToThrow } from './hammer-and-last-stone.js';
 import { readout, slideSpeed, PLAYER } from './play-the-end.js';
 import { weightName } from './shot-calls-and-weights.js';
@@ -23,7 +25,7 @@ function hintFor(g) {
   const mute = isMuted() ? 'M: sound on' : 'M: mute';
   switch (g.phase) {
     case 'menu': return ['Press 1, 2 or 3 to pick your rival · 4 to change the ends · Enter or click to start', mute];
-    case 'aim': return ['Mouse: place the broom · Wheel or W/S: weight · Q/E: turn · Hold the left button to slide', `C: take the skip's call again · ${mute}`];
+    case 'aim': return ['Mouse: place the broom · Wheel or W/S: weight · Q/E: turn · Hold the left button to slide', `V: the skip's two best shots · C: take the call · ${mute}`];
     case 'slide': return ['Let go of the button as the marker crosses the white called-weight line', 'Early is light, late is heavy'];
     case 'running': return g.thrown && g.thrown.team === PLAYER ? ['Hold Space to sweep: the stone runs farther and straighter', `F: fast-forward · ${mute}`] : [`${g.rival.name}'s sweepers have the stone · hold F to fast-forward`, mute];
     case 'rivalAim': return [`${g.rival.name} is calling the shot…`, mute];
@@ -93,8 +95,8 @@ export function drawFrame(ctx, g, dt) {
   drawPaths(ctx, cam, stones, g.thrown && g.thrown.id, g.hitsThisShot.map((h) => h.b).concat(g.hitsThisShot.map((h) => h.a)));
   if (g.phase === 'aim' || g.phase === 'slide' || g.phase === 'rivalAim') {
     const team = teamToThrow(g.match);
-    if (g.predicted) drawCalledLine(ctx, cam, g.predicted, team);
-    drawSkip(ctx, cam, team, g.aim, t);
+    if (g.predicted && !g.choice) drawCalledLine(ctx, cam, g.predicted, team);
+    if (!g.choice) drawSkip(ctx, cam, team, g.aim, t);
   }
   const brooms = g.thrown && g.thrown.inPlay && g.phase === 'running' && !g.hitsThisShot.length && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.5;
   if (g.phase === 'running' && g.unswept && g.nowLine && g.sweepDelta) drawSweptAgainstUnswept(ctx, cam, g.unswept, g.nowLine, g.sweepDelta, brooms ? stones.concat(sweeperSpots(g.thrown)) : stones);
@@ -104,6 +106,7 @@ export function drawFrame(ctx, g, dt) {
     drawStone(ctx, cam, st, { number: true });
   }
   if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true, stones);
+  if (g.choice && (g.phase === 'aim' || g.frozen)) drawSkipChoice(ctx, cam, g.choice, stones);
   if (brooms) drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
   for (const h of g.hitFlash) drawContactFlash(ctx, cam, h, h.age);
   if (g.overlayTags) for (const tg of g.overlayTags) { const [x, y] = toScreen(cam, tg.x, tg.y); drawTag(ctx, x + (tg.dx || 0), y + (tg.dy || 0), tg.text, tg.bg, tg.fg || '#111', tg.size || 15); }
@@ -112,7 +115,10 @@ export function drawFrame(ctx, g, dt) {
   if (g.phase === 'slide') drawSlideMeter(g, ctx);
   if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub, g.banner.caption);
   drawClubScoreboard(ctx, g.match, [TEAM_NAMES[0], `${g.rival.name}'s Gold`], g.phase === 'endScore' ? g.endResult : null);
-  if (!LAYOUT.houseCam) {
+  if (!LAYOUT.houseCam && !g.showDetails) {
+    const [h1, h2] = hintFor(g);
+    drawSideColumn(ctx, rd, h1, `${h2} · H: house cam · Tab: details`);
+  } else if (!LAYOUT.houseCam) {
     const s = LAYOUT.side;
     ctx.fillStyle = '#231d1a';
     ctx.fillRect(s.x, s.y, s.w, s.h);
