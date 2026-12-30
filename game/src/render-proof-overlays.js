@@ -69,6 +69,16 @@ export function drawCalledLine(g, cam, predicted, team) {
   g.beginPath(); g.arc(x, y, STONE_RADIUS * cam.scale + 5, 0, Math.PI * 2); g.stroke();
 }
 
+/** The skip's suggested line, faint, while the player aims somewhere else; C takes it back. */
+export function drawSuggestedLine(g, cam, line, label) {
+  polyline(g, cam, line.path, 'rgba(176,120,20,0.6)', 3, [4, 7]);
+  const [x, y] = toScreen(cam, line.x, line.y);
+  g.strokeStyle = 'rgba(176,120,20,0.75)'; g.lineWidth = 2.5; g.setLineDash([4, 4]);
+  g.beginPath(); g.arc(x, y, STONE_RADIUS * cam.scale + 5, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([]);
+  tag(g, x, y - STONE_RADIUS * cam.scale - 24, `C: skip's call · ${label}`, 'rgba(255,214,90,0.85)', '#2a1e08', 14);
+}
+
 /**
  * While the stone runs: the unswept line (where it would have gone with no brooms) dashed, the
  * line it is on now solid, and a tag with the sweep's effect in metres.

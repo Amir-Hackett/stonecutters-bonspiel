@@ -13,7 +13,7 @@ import { scoreTheEnd, shotStone } from './score-the-end.js';
 import { newMatch, teamToThrow, stoneNumberFor, stonesLeft, closeEnd, endIsComplete, isLastStone } from './hammer-and-last-stone.js';
 import { planNextShot, throwWithError, RIVAL_SKIPS, planForTheEnd, shortPlan, describeCall } from './opponent-plans-its-end.js';
 import { weightName, WEIGHT_MIN, WEIGHT_MAX } from './shot-calls-and-weights.js';
-import { makeCamera } from './camera-and-layout.js';
+import { makeCamera, menuCardAt } from './camera-and-layout.js';
 import { seededRandom } from './seeded-random.js';
 
 export const PLAYER = 0;
@@ -94,6 +94,8 @@ export function startTurn(g) {
   if (team === PLAYER) {
     g.phase = 'aim';
     g.suggestion = plan;
+    // The skip's line stays on the ice, faint, while the player aims elsewhere
+    g.suggestionLine = restingPointAlone(m.sheet.polish, plan.shot);
   } else {
     g.phase = 'rivalAim';
     g.timer = 0;
@@ -251,11 +253,15 @@ export function gameAction(g, a) {
     return;
   }
   if (g.phase === 'menu') {
-    if (a.type === 'menuPick') {
-      if (a.value <= 3) g.opts.rival = a.value - 1;
-      else g.opts.ends = g.opts.ends === 8 ? 2 : g.opts.ends + 2;
+    // A click on a card picks it, as its number key does; a click anywhere else starts.
+    const card = a.type === 'slideStart' && a.px != null ? menuCardAt(a.px, a.py) : null;
+    const pick = a.type === 'menuPick' ? a.value : card ? (card.rival != null ? card.rival + 1 : card.ends ? 4 : 5) : 0;
+    if (pick) {
+      if (pick <= 3) g.opts.rival = pick - 1;
+      else if (pick === 4) g.opts.ends = g.opts.ends === 8 ? 2 : g.opts.ends + 2;
       Object.assign(g, createGame(g.opts), { firstInput: true });
       g.events.push({ type: 'tick' });
+      return;
     }
     if (a.type === 'continue' || a.type === 'slideStart') beginMatch(g);
     return;

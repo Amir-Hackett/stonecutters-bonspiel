@@ -10,14 +10,14 @@ import { drawSheet, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './ren
 import { drawSweepers, drawSkip, sweeperSpots, drawCelebration } from './render-sweepers.js';
 import { drawClubScoreboard } from './render-club-scoreboard.js';
 import { drawShotSlate, drawHouseSlate, drawControlHint, drawSkipFace } from './render-skip-slate.js';
-import { drawCalledLine, drawSweptAgainstUnswept, drawContactFlash, drawHouseMeasure, drawBanner, drawTag } from './render-proof-overlays.js';
+import { drawCalledLine, drawSuggestedLine, drawSweptAgainstUnswept, drawContactFlash, drawHouseMeasure, drawBanner, drawTag } from './render-proof-overlays.js';
 import { drawWholeSheetStrip } from './render-whole-sheet-strip.js';
 import { drawSideColumn } from './render-side-column.js';
 import { drawSkipChoice } from './render-skip-choice.js';
 import { TEAM_NAMES, teamToThrow } from './hammer-and-last-stone.js';
 import { readout, slideSpeed, PLAYER } from './play-the-end.js';
 import { weightName } from './shot-calls-and-weights.js';
-import { RIVAL_SKIPS } from './opponent-plans-its-end.js';
+import { drawStartMenu } from './render-start-menu.js';
 import { isMuted } from './sound-effects.js';
 
 export const IDEA_LINE = 'The sun sets behind the quarry: its shadow creeps across the ice, and stones curl more in the shade.';
@@ -26,7 +26,10 @@ function hintFor(g) {
   const mute = isMuted() ? 'M: sound on' : 'M: mute';
   switch (g.phase) {
     case 'menu': return ['Press 1, 2 or 3 to pick your rival · 4 to change the ends · Enter or click to start', mute];
-    case 'aim': return ['Mouse: place the broom · Wheel or W/S: weight · Q/E: turn · Hold the left button to slide', `V: the skip's two best shots · C: take the call · ${mute}`];
+    case 'aim':
+      // Once the player moves the broom, the first line says how to get the skip's call back.
+      if (g.userChanged && g.suggestion) return [`C: back to the skip's call, ${g.suggestion.call.label}`, `Mouse: broom · W/S: weight · Q/E: turn · hold the left button to slide · V: two best shots · ${mute}`, '#ffd25a'];
+      return ["Hold the left button to slide on the skip's call", `Mouse: move the broom (the call stays faint) · W/S: weight · Q/E: turn · V: two best shots · ${mute}`];
     case 'slide': return ['Let go of the button as the marker crosses the white called-weight line', 'Early is light, late is heavy'];
     case 'running': return g.thrown && g.thrown.team === PLAYER ? ['Hold Space to sweep: the stone runs farther and straighter', `F: fast-forward · ${mute}`] : [`${g.rival.name}'s sweepers have the stone · hold F to fast-forward`, mute];
     case 'rivalAim': return [`${g.rival.name} is calling the shot…`, mute];
@@ -54,28 +57,6 @@ function drawSlideMeter(g, ctx) {
   ctx.fillText(`${slideSpeed(g).toFixed(2)} m/s`, x + w, y - 9);
 }
 
-function drawMenu(g, ctx) {
-  const v = LAYOUT.view;
-  ctx.fillStyle = 'rgba(14,11,9,0.84)';
-  ctx.fillRect(v.x + 250, v.y + 30, 780, 360);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#ffd25a';
-  ctx.font = "900 44px Georgia, 'Times New Roman', serif";
-  ctx.fillText("STONECUTTERS' BONSPIEL", W / 2, v.y + 90);
-  ctx.fillStyle = '#efe6cf'; ctx.font = '700 15px system-ui, sans-serif';
-  ctx.fillText(IDEA_LINE, W / 2, v.y + 124);
-  RIVAL_SKIPS.forEach((s, i) => {
-    const x = v.x + 380 + i * 260; const y = v.y + 200;
-    ctx.strokeStyle = i === (g.opts.rival ?? 0) ? '#ffd25a' : 'rgba(255,255,255,0.2)';
-    ctx.lineWidth = 3; ctx.strokeRect(x - 115, y - 50, 230, 150);
-    drawSkipFace(ctx, x, y - 5, 28, 1, i === (g.opts.rival ?? 0) ? 0.8 : 0.1, s.style !== 'Finesse');
-    ctx.fillStyle = '#efe6cf'; ctx.textAlign = 'center';
-    ctx.font = '800 17px system-ui, sans-serif'; ctx.fillText(`${i + 1}  ${s.name}`, x, y + 50);
-    ctx.font = '600 14px system-ui, sans-serif'; ctx.fillText(`${s.style}: ${s.motto}`, x, y + 74);
-  });
-  ctx.font = '800 20px system-ui, sans-serif'; ctx.fillStyle = '#ffd25a';
-  ctx.fillText(`${g.opts.ends} ends · you throw Red · press Enter or click to start`, W / 2, v.y + 360);
-}
-
 /** Draw the whole frame. `dt` eases the camera. */
 export function drawFrame(ctx, g, dt) {
   setHouseCam(!!g.houseCam);
@@ -98,6 +79,7 @@ export function drawFrame(ctx, g, dt) {
   drawPaths(ctx, cam, stones, g.thrown && g.thrown.id, g.hitsThisShot.map((h) => h.b).concat(g.hitsThisShot.map((h) => h.a)));
   if (g.phase === 'aim' || g.phase === 'slide' || g.phase === 'rivalAim') {
     const team = teamToThrow(g.match);
+    if (g.phase === 'aim' && g.userChanged && g.suggestionLine && !g.choice) drawSuggestedLine(ctx, cam, g.suggestionLine, g.suggestion.call.label);
     if (g.predicted && !g.choice) drawCalledLine(ctx, cam, g.predicted, team);
     if (!g.choice) drawSkip(ctx, cam, team, g.aim, t);
   }
@@ -135,8 +117,8 @@ export function drawFrame(ctx, g, dt) {
   if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub, g.banner.caption);
   drawClubScoreboard(ctx, g.match, [TEAM_NAMES[0], `${g.rival.name}'s Gold`], g.phase === 'endScore' ? g.endResult : null);
   if (!LAYOUT.houseCam && !g.showDetails) {
-    const [h1, h2] = hintFor(g);
-    drawSideColumn(ctx, rd, h1, `${h2} · H: house cam · Tab: details`);
+    const [h1, h2, hc] = hintFor(g);
+    drawSideColumn(ctx, rd, h1, `${h2} · H: house cam · Tab: details`, hc);
   } else if (!LAYOUT.houseCam) {
     const s = LAYOUT.side;
     ctx.fillStyle = '#231d1a';
@@ -154,7 +136,7 @@ export function drawFrame(ctx, g, dt) {
     ctx.fillStyle = '#ffd25a'; ctx.font = '800 14px system-ui, sans-serif'; ctx.textAlign = 'right';
     ctx.fillText('HOUSE CAM · H for the full view', W - 14, H - 15);
   }
-  if (g.phase === 'menu') drawMenu(g, ctx);
+  if (g.phase === 'menu') drawStartMenu(ctx, g.opts, 0);
   // The idea, at the foot of the side column, clear of the crowd and the ice
   if (!LAYOUT.houseCam) {
     const r = LAYOUT.idea;

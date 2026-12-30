@@ -25,7 +25,7 @@ export function attachDeliveryControls(canvas, game) {
   canvas.addEventListener('mousedown', (e) => {
     game.action({ type: 'firstInput' });
     if (e.button === 2) { game.action({ type: 'toggleTurn' }); return; }
-    if (e.button === 0) game.action({ type: 'slideStart' });
+    if (e.button === 0) { const [px, py] = toCanvas(e); game.action({ type: 'slideStart', px, py }); }
   });
   window.addEventListener('mouseup', (e) => { if (e.button === 0) game.action({ type: 'release' }); });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());

@@ -9,9 +9,9 @@ import { scoreTheEnd } from './score-the-end.js';
 import { solveDraw, solveHit, SHOT_CALLS, weightName } from './shot-calls-and-weights.js';
 
 export const RIVAL_SKIPS = [
-  { name: 'Gunnar Holm', style: 'Hitter', motto: 'Clear the house, take one.', hitBonus: 0.22, guardBonus: -0.1, drawBonus: 0, speedSigma: 0.028, lineSigma: 0.0016 },
-  { name: 'Wren Ashby', style: 'Finesse', motto: 'Freeze, tap, steal.', hitBonus: -0.05, guardBonus: 0.05, drawBonus: 0.16, speedSigma: 0.022, lineSigma: 0.0014 },
-  { name: 'Ox Mallory', style: 'Guard wall', motto: 'Guards up, come around.', hitBonus: -0.08, guardBonus: 0.3, drawBonus: 0.06, speedSigma: 0.03, lineSigma: 0.0018 },
+  { name: 'Gunnar Holm', level: 'Newcomer', style: 'Hitter', motto: 'Clear the house, take one.', hitBonus: 0.22, guardBonus: -0.1, drawBonus: 0, speedSigma: 0.028, lineSigma: 0.0016 },
+  { name: 'Wren Ashby', level: 'Club', style: 'Finesse', motto: 'Freeze, tap, steal.', hitBonus: -0.05, guardBonus: 0.05, drawBonus: 0.16, speedSigma: 0.022, lineSigma: 0.0014 },
+  { name: 'Ox Mallory', level: 'Hard', style: 'Guard wall', motto: 'Guards up, come around.', hitBonus: -0.08, guardBonus: 0.3, drawBonus: 0.06, speedSigma: 0.03, lineSigma: 0.0018 },
 ];
 
 const HAMMER_VALUE = 0.75;

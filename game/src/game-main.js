@@ -21,7 +21,7 @@ if (game) {
   drawFrame(ctx, game, 0);
   document.body.dataset.ready = '1';
 } else {
-  game = createGame({ ends: 6, rival: 0, seed: Number(params.get('seed') || Date.now() % 100000), playerHammer: false });
+  game = createGame({ ends: 4, rival: 0, seed: Number(params.get('seed') || Date.now() % 100000), playerHammer: false });
   let releaseNow = false;
   attachDeliveryControls(canvas, {
     get cam() { return game.cam; },

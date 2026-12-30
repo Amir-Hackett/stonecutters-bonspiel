@@ -19,6 +19,28 @@ const PLAY_LAYOUT = {
   houseCam: false,
 };
 
+/**
+ * The start menu, inside the ice view (never under the right-hand column): a panel, three rival
+ * cards in a row, and the match-length and problems cards under them. Clicks are read from here too.
+ */
+export const MENU = {
+  panel: { x: 28, y: 96, w: SIDE_X - 56, h: 600 },
+  rivals: [0, 1, 2].map((i) => ({ x: 46 + i * 312, y: 214, w: 296, h: 196 })),
+  ends: { x: 46, y: 424, w: 452, h: 104 },
+  problems: { x: 514, y: 424, w: 452, h: 104 },
+  start: { x: 46, y: 548, w: SIDE_X - 92, h: 126 },
+};
+
+/** Which menu card a canvas point falls in: { rival: i } | { ends } | { problems } | null. */
+export function menuCardAt(px, py) {
+  const inside = (r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+  const i = MENU.rivals.findIndex(inside);
+  if (i >= 0) return { rival: i };
+  if (inside(MENU.ends)) return { ends: true };
+  if (inside(MENU.problems)) return { problems: true };
+  return null;
+}
+
 /** House cam (H, and the replays): the whole frame under the scoreboard is the ice. */
 const HOUSE_CAM_LAYOUT = { ...PLAY_LAYOUT, view: { x: 0, y: 80, w: W, h: H - 80 }, ledge: 118, houseCam: true };
 

@@ -48,7 +48,7 @@ function weightGauge(g, x, y, w, called, thrown, colour) {
 }
 
 /** The three panels and the controls line. */
-export function drawSideColumn(g, rd, hint, sub) {
+export function drawSideColumn(g, rd, hint, sub, hintColour = INK) {
   const s = LAYOUT.side;
   const x = s.x + 8; const w = s.w - 16;
   const col = TEAM_COLOURS[rd.team];
@@ -83,17 +83,50 @@ export function drawSideColumn(g, rd, hint, sub) {
   fit(g, rd.rivalShortPlan, x + 66, 436, w - 78, 17, '#ffd25a', 800);
   fit(g, rd.rivalStyle, x + 66, 458, w - 78, 13, DIM, 700);
   // What to press now
-  const r = { x, y: 486, w, h: 164 };
+  drawPressNow(g, { x, y: HINT_BOX.y, w, h: HINT_BOX.h }, hint, sub, hintColour);
+}
+
+/** Where "what to press now" sits: under the rival's panel, above the idea box, with room inside. */
+export const HINT_BOX = { y: 486, h: 164, pad: 14 };
+
+/** Break `text` into lines no wider than `w` at the current font. */
+function wrapLines(g, text, w) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (g.measureText(next).width > w && line) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * What to press now, wrapped inside the box with a margin all round: the main line large, the
+ * rest smaller, both shrunk together until every line fits the width and the height.
+ */
+export function drawPressNow(g, r, hint, sub, hintColour = INK) {
   g.fillStyle = 'rgba(12,10,9,0.85)';
   g.fillRect(r.x, r.y, r.w, r.h);
-  let y = r.y + 24;
-  for (const [text, size, colour, weight] of [[hint, 17, INK, 800], [sub, 13, DIM, 700]]) {
-    g.font = `${weight} ${size}px system-ui, sans-serif`;
-    let line = '';
-    for (const word of String(text).split(' ')) {
-      const next = line ? `${line} ${word}` : word;
-      if (g.measureText(next).width > r.w - 20 && line) { g.fillStyle = colour; g.fillText(line, r.x + 10, y); y += size + 6; line = word; } else line = next;
+  const inner = r.w - HINT_BOX.pad * 2;
+  for (let big = 17; big >= 10; big--) {
+    const small = Math.max(10, big - 4);
+    const parts = [[hint, big, hintColour, 800], [sub, small, DIM, 700]].map(([text, size, colour, weight]) => {
+      g.font = `${weight} ${size}px system-ui, sans-serif`;
+      return { lines: wrapLines(g, text, inner), size, colour, weight };
+    });
+    const height = parts.reduce((h, p) => h + p.lines.length * (p.size + 5), 0) + 8;
+    const fits = parts.every((p) => { g.font = `${p.weight} ${p.size}px system-ui, sans-serif`; return p.lines.every((l) => g.measureText(l).width <= inner); });
+    if ((height <= r.h - HINT_BOX.pad * 2 && fits) || big === 10) {
+      let y = r.y + HINT_BOX.pad;
+      g.textAlign = 'left'; g.textBaseline = 'top';
+      parts.forEach((p, i) => {
+        g.font = `${p.weight} ${p.size}px system-ui, sans-serif`; g.fillStyle = p.colour;
+        for (const l of p.lines) { g.fillText(l, r.x + HINT_BOX.pad, y); y += p.size + 5; }
+        if (i === 0) y += 8;
+      });
+      g.textBaseline = 'alphabetic';
+      return;
     }
-    if (line) { g.fillStyle = colour; g.fillText(line, r.x + 10, y); y += size + 12; }
   }
 }
