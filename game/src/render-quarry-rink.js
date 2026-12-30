@@ -86,8 +86,8 @@ export function drawDuskLight(g, cam, dusk = 0) {
   const v = LAYOUT.view;
   // The whole pit dims as the match goes into the dusk; the edges go first
   const vig = g.createRadialGradient(v.x + v.w * 0.6, v.y + v.h * 0.6, v.h * 0.45, v.x + v.w * 0.6, v.y + v.h * 0.6, v.w * 0.8);
-  vig.addColorStop(0, `rgba(20,25,70,${0.12 * dusk})`);
-  vig.addColorStop(1, `rgba(20,25,70,${0.22 + 0.3 * dusk})`);
+  vig.addColorStop(0, 'rgba(20,25,70,0)'); // the house never dims
+  vig.addColorStop(1, `rgba(20,25,70,${0.16 + 0.12 * dusk})`);
   g.fillStyle = vig;
   g.fillRect(v.x, v.y, v.w, v.h);
 }

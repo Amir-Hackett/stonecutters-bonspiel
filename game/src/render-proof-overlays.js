@@ -98,21 +98,12 @@ export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta, stones 
       g.beginPath(); g.moveTo(px - (tx / tl) * 9, py - (ty / tl) * 9); g.lineTo(px + (tx / tl) * 9, py + (ty / tl) * 9); g.stroke();
     }
     const gap = Math.hypot(nowLine.x - unswept.x, nowLine.y - unswept.y);
-    const text = `+${gap.toFixed(1)} m`;
+    // One label, under the ghost, on the near side of it (away from the house)
+    const text = `brooms +${gap.toFixed(1)} m`;
     g.font = '900 24px system-ui, sans-serif';
     const w = g.measureText(text).width + 14;
-    const [lx, ly] = freeLabelSpot(g, cam, stones, (ux + nx) / 2 - w / 2, (uy + ny) / 2 - 14, w, 24, false);
+    const [lx, ly] = freeLabelSpot(g, cam, stones, ux - w + r, uy + r + 34, w, 24, false);
     tag(g, lx, ly, text, '#fff6d8', '#14202e', 24);
-    g.font = '800 14px system-ui, sans-serif';
-    const note = `no brooms: ${delta.straighter.toFixed(2)} m wider`;
-    const w2 = g.measureText(note).width + 14;
-    const [gx, gy] = freeLabelSpot(g, cam, stones, ux, uy, w2, 14, false);
-    const ex = Math.max(gx, Math.min(gx + w2, ux)); const ey = Math.max(gy - 13, Math.min(gy + 9, uy));
-    if (Math.hypot(ex - ux, ey - uy) > r + 4) {
-      g.strokeStyle = 'rgba(20,30,60,0.85)'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(ux, uy); g.lineTo(ex, ey); g.stroke();
-    }
-    tag(g, gx, gy, note, 'rgba(20,30,60,0.92)', '#fff', 14);
   }
 }
 

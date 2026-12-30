@@ -39,12 +39,14 @@ export function drawSkipChoice(g, cam, options, stones) {
   });
   // Labels after the paths so no path crosses a label
   labels.forEach((o, i) => {
-    const text = `${'AB'[i]} · ${o.label}: ${leaves(o.count)}`;
-    g.font = '900 22px system-ui, sans-serif';
+    // Big and short: the shot and what it leaves (the full call name is in the game's side column)
+    const size = LAYOUT.houseCam ? 38 : 22;
+    const text = LAYOUT.houseCam ? `${'AB'[i]} ${i ? 'HIT' : 'DRAW'}: ${leaves(o.count)}` : `${'AB'[i]} · ${o.label}: ${leaves(o.count)}`;
+    g.font = `900 ${size}px system-ui, sans-serif`;
     const w = g.measureText(text).width + 14;
     const anchor = o.rest.inPlay ? o.rest : o.path[Math.max(0, o.path.length - 12)];
     const [ax, ay] = toScreen(cam, anchor.x, anchor.y);
-    const [lx, ly] = freeLabelSpot(g, cam, stones.concat(o.rest.inPlay ? [o.rest] : []), ax - w / 2, ay + (i ? 40 : -30), w, 22, false, placed);
-    drawTag(g, lx, ly, text, OPTION_COLOURS[i], '#0b1420', 22);
+    const [lx, ly] = freeLabelSpot(g, cam, stones.concat(o.rest.inPlay ? [o.rest] : []), ax - w - 2.2 * cam.scale, ay + (i ? size + 30 : -size - 10), w, size, false, placed);
+    drawTag(g, lx, ly, text, OPTION_COLOURS[i], '#0b1420', size);
   });
 }

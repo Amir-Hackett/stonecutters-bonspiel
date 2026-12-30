@@ -58,7 +58,7 @@ export function sceneFromUrl(params) {
     g.autoplay = false;
     while (g.phase === 'running' && g.thrown.x < Number(params.get('at') || 33.2)) runSteps(g, 1, g.thrown.x > Number(params.get('from') || 26));
     // A third closer than the play view: the stone, its brooms and the house fill the picture
-    g.camTarget = { cx: Number(params.get('cx') || 35.0), scale: Number(params.get('scale') || 140), cy: Number(params.get('cy') || 0) };
+    g.camTarget = { cx: Number(params.get('cx') || 34.6), scale: Number(params.get('scale') || 118), cy: Number(params.get('cy') || 0) };
   } else if (shot === 'takeout') {
     playToEnd(g, 2);
     // Find a Red take-out on the Gold stone that is shot: the hit that changes the count.
@@ -144,7 +144,8 @@ export function sceneFromUrl(params) {
     g.houseCam = true;
     const hx = g.hitsThisShot.reduce((a, h) => a + h.x, 0) / Math.max(1, g.hitsThisShot.length);
     const hy = g.hitsThisShot.reduce((a, h) => a + h.y, 0) / Math.max(1, g.hitsThisShot.length);
-    g.camTarget = { cx: Math.max(SHEET.teeX - 1.6, Math.min(SHEET.teeX + 0.4, hx - 0.3)), scale: Number(params.get('scale') || 150), cy: Math.max(-0.5, Math.min(0.5, hy * 0.6)) };
+    // The whole house, large, with the hit in it
+    g.camTarget = { cx: Math.max(SHEET.teeX - 1.4, Math.min(SHEET.teeX, hx - 0.3)), scale: Number(params.get('scale') || 125), cy: 0.12 };
     g.hitFlash = g.hitFlash.map((f, i) => ({ ...f, age: 0.12 + 0.05 * (g.hitFlash.length - 1 - i) }));
     g.banner = {
       text: `${word} TAKE-OUT`, colour: '#ffd25a',
@@ -186,7 +187,7 @@ export function sceneFromUrl(params) {
     crowdReact(1);
     g.hitFlash = [];
     g.houseCam = true;
-    g.camTarget = { cx: SHEET.teeX - 0.6, scale: Number(params.get('scale') || 120), cy: 0.1 };
+    g.camTarget = { cx: SHEET.teeX - 0.6, scale: Number(params.get('scale') || 116), cy: 0.22 };
     const won = last && last.team === w && r.team === w;
     g.banner = { text: `${who} WINS`, colour: w === PLAYER ? '#ff8a70' : '#ffd25a',
       caption: won ? `${who} WINS ${m.totals[w]}–${m.totals[1 - w]} WITH THE LAST STONE` : `${who} WINS THE BONSPIEL ${m.totals[w]}–${m.totals[1 - w]}`, t: 0 };

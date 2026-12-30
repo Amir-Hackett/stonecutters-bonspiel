@@ -2,7 +2,7 @@
 // across the sheet stone by stone and end by end. In the shade the pebble freezes hard, so a stone
 // running there curls more and runs a touch keener than one still in the last of the sun.
 // Early in the match the sunlit approach runs straight; late stones bend hard in the shade.
-// The edge is the outline of what casts it: the rim's cut blocks, the crowd, the derrick's arm.
+// The edge is one long soft line of the rim, with the derrick's arm thrown out across it.
 
 import { SHEET } from './sheet-geometry.js';
 
@@ -24,22 +24,9 @@ export function shadowDepth(endIndex, stoneInEnd, ends) {
 // goes into shade first and the edge walks back toward the hack as the match goes on.
 export const SUN = { slope: 0.35, pivotX: 34, dirX: 0.45, dirY: 1 };
 
-const hash = (k) => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-
-/** The rim's skyline thrown on the ice: square-cut blocks stepping up and down, and the heads and
- *  raised arms of the crowd standing on them, each thrown long toward the sun's far side. */
+/** The rim's long, gentle line thrown on the ice: the far wall dips and rises a little, no more. */
 export function rimJag(x) {
-  const block = Math.floor((x + 0.37) / 1.15);
-  let y = [0, 0.18, 0.36, 0.5][Math.floor(hash(block) * 4)];
-  const slot = Math.floor(x / 0.72);
-  for (const k of [slot - 1, slot, slot + 1]) {
-    if (hash(k + 50) < 0.35) continue; // a gap in the crowd
-    const cx = k * 0.72 + 0.36 + (hash(k + 90) - 0.5) * 0.2;
-    const u = (x - cx) / 0.15;
-    if (Math.abs(u) < 1) y = Math.max(y, 0.5 + 0.45 * Math.sqrt(1 - u * u)); // a head
-    if (hash(k + 130) > 0.6 && Math.abs(x - cx - 0.22) < 0.035) y = Math.max(y, 1.15); // an arm up
-  }
-  return y;
+  return 0.2 + 0.16 * Math.sin(x * 0.33 + 0.6) + 0.06 * Math.sin(x * 0.91 + 2.1);
 }
 
 /** The sheet y where the shadow ends at x (shade lies on the -y side, under the rim). */

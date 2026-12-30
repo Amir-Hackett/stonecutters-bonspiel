@@ -1,9 +1,8 @@
-// The rim's shadow lying across the ice: deep cold blue under the jagged edge of the cut blocks,
-// the last low sun warm on the ice beyond it. Drawn from the same edge the physics uses.
+// The rim's shadow lying across clear ice: a soft, slightly cooler shade with the derrick's arm in it,
+// a thin warm line of the last sun along its edge. Drawn from the same edge the physics uses.
 
 import { LAYOUT, toScreen, toSheet } from './camera-and-layout.js';
 import { SHEET } from './sheet-geometry.js';
-import { drawMarkings } from './render-sheet-and-stones.js';
 import { shadowEdgeY, shadeAt, derrickShadow, SHADE, SUN } from './quarry-shadow-on-the-ice.js';
 
 /** The shadow's edge across the view, in screen points, every 10 cm of sheet. */
@@ -34,39 +33,38 @@ function shadePath(g, cam, pts, topY, depth, withDerrick) {
   }
 }
 
-/** The last sun, gold and rose on the open ice, and the rim's shadow, deep cold blue, on the rest. */
+/** The rim's shadow on clear ice: one long soft edge, the shade only a little cooler and darker (the
+ *  rings keep their colours), a thin warm glow of the last sun along the edge, glints in the sun. */
 export function drawQuarryShadow(g, cam, depth, t = 0) {
   if (depth == null) return;
   const v = LAYOUT.view;
   const pts = edgePath(g, cam, depth);
   const topY = toScreen(cam, 0, -SHEET.halfWidth - 1)[1];
   const dusk = duskOf(depth);
+  // The shade: about an eighth darker and cooler, its edge blurred soft
   g.save();
-  // Sun: gold on all the ice the rim does not cover (the derrick's thin shadow falls on the gold)
+  g.filter = `blur(${Math.max(3, 0.1 * cam.scale)}px)`;
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgb(${Math.round(214 - 8 * dusk)},${Math.round(226 - 6 * dusk)},${Math.round(247 - 2 * dusk)})`;
+  g.beginPath();
+  shadePath(g, cam, pts, topY, depth, true);
+  g.fill('nonzero');
+  g.restore();
+  // The last sun: a thin warm glow along the edge, on the sunlit side
+  g.save();
+  g.filter = 'blur(5px)';
+  g.globalCompositeOperation = 'screen';
+  g.strokeStyle = 'rgba(255,190,120,0.55)'; g.lineWidth = 7; g.lineJoin = 'round';
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y + 6) : g.moveTo(x, y + 6)));
+  g.stroke();
+  g.restore();
+  g.save();
   g.beginPath(); g.rect(v.x, v.y, v.w, v.h);
   shadePath(g, cam, pts, topY, depth, false);
   g.clip('evenodd');
-  g.globalCompositeOperation = 'multiply';
-  const warm = g.createLinearGradient(v.x, v.y + v.h, v.x + v.w, v.y);
-  warm.addColorStop(0, '#ff9f8c');   // rose where the sun is lowest
-  warm.addColorStop(0.55, '#ffc070'); // gold
-  warm.addColorStop(1, '#ffd890');
-  g.fillStyle = warm;
-  g.fillRect(v.x, v.y, v.w, v.h);
-  g.globalCompositeOperation = 'screen';
-  const fire = g.createLinearGradient(v.x, v.y + v.h, v.x + v.w * 0.7, v.y);
-  fire.addColorStop(0, 'rgba(255,150,120,0.7)');
-  fire.addColorStop(1, 'rgba(255,215,120,0.7)');
-  g.fillStyle = fire;
-  g.fillRect(v.x, v.y, v.w, v.h);
-  // The rings and lines keep their own colours in the sun, just warmed
-  g.globalCompositeOperation = 'source-over';
-  drawMarkings(g, cam);
-  g.globalCompositeOperation = 'multiply';
-  g.fillStyle = '#ffe8cc';
-  g.fillRect(v.x, v.y, v.w, v.h);
   // Long low glints on the sunlit pebble, laid along the light
-  g.strokeStyle = 'rgba(255,245,215,0.55)'; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,236,200,0.5)'; g.lineCap = 'round';
   const [sx0] = toSheet(cam, v.x, 0); const [sx1] = toSheet(cam, v.x + v.w, 0);
   for (let k = Math.floor(sx0 * 4); k < sx1 * 4; k++) {
     const x = k / 4 + hash(k) * 0.25; const y = -SHEET.halfWidth + hash(k + 7) * SHEET.halfWidth * 2;
@@ -76,24 +74,17 @@ export function drawQuarryShadow(g, cam, depth, t = 0) {
     g.beginPath(); g.moveTo(a, b); g.lineTo(a + len * 0.92, b - len * 0.4); g.stroke();
   }
   g.restore();
-  // Shade: one deep cold blue, cut sharp to the outline of the rim, the crowd and the derrick
+  // Frost sparkling on the hard pebble in the shade
   g.save();
   g.beginPath();
-  shadePath(g, cam, pts, topY, depth, true);
+  shadePath(g, cam, pts, topY, depth, false);
   g.clip('nonzero');
-  g.globalCompositeOperation = 'multiply';
-  g.fillStyle = `rgb(${Math.round(70 - 20 * dusk)},${Math.round(96 - 22 * dusk)},${Math.round(178 - 20 * dusk)})`;
-  g.fillRect(v.x, v.y, v.w, v.h);
-  g.globalCompositeOperation = 'screen';
-  g.fillStyle = 'rgba(40,70,150,0.35)';
-  g.fillRect(v.x, v.y, v.w, v.h);
-  // Frost sparkling on the hard pebble in the shade
   for (let k = Math.floor(sx0 * 9); k < sx1 * 9; k++) {
     const x = k / 9 + hash(k + 21) * 0.11; const y = -SHEET.halfWidth + hash(k + 29) * SHEET.halfWidth * 2;
     const tw = 0.5 + 0.5 * Math.sin(t * 3 + k);
     if (hash(k + 33) < 0.45) continue;
     const [a, b] = toScreen(cam, x, y); const r = (1 + hash(k + 41) * 2.2) * (0.6 + 0.4 * tw);
-    g.fillStyle = `rgba(215,235,255,${0.35 + 0.45 * tw})`;
+    g.fillStyle = `rgba(255,255,255,${0.3 + 0.4 * tw})`;
     g.fillRect(a - r, b - 0.6, r * 2, 1.2); g.fillRect(a - 0.6, b - r, 1.2, r * 2);
   }
   g.restore();
@@ -104,7 +95,7 @@ export function drawQuarryShadow(g, cam, depth, t = 0) {
   for (const [fx, strength] of [[232, 1], [652, 1], [748, 0.55], [430, 0.4]]) {
     const r = (140 + 90 * dusk) * strength;
     const glow = g.createRadialGradient(fx, ledgeY + 10, 4, fx, ledgeY + 10, r);
-    glow.addColorStop(0, `rgba(255,150,60,${(0.22 + 0.4 * dusk) * strength})`);
+    glow.addColorStop(0, `rgba(255,150,60,${(0.08 + 0.16 * dusk) * strength})`);
     glow.addColorStop(1, 'rgba(255,120,40,0)');
     g.fillStyle = glow;
     g.fillRect(fx - r, ledgeY - 10, r * 2, r + 20);
