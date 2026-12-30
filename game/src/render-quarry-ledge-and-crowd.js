@@ -199,11 +199,19 @@ export function drawQuarryLedge(g, cam, t) {
   const r = seededRandom(31);
   const backH = Math.min(46, (bottom - v.y) * 0.4);
   const frontTop = v.y + backH;
-  // Back tier: tall cut blocks, uneven
+  // The rim of the pit against the dusk sky, the far wall stepping down from it
+  const sky = g.createLinearGradient(0, v.y, 0, v.y + 22);
+  sky.addColorStop(0, '#2a2350');
+  sky.addColorStop(1, '#a8506a');
+  g.fillStyle = sky;
+  g.fillRect(v.x, v.y, v.w, 24);
+  g.fillStyle = 'rgba(255,240,200,0.8)';
+  for (let k = 0; k < 14; k++) g.fillRect((k * 173 + 41) % v.w, v.y + 2 + (k * 7) % 9, 1.5, 1.5);
+  // Back tier: tall cut blocks stepping up and down, an uneven skyline
   for (let x = -10; x < v.x + v.w; ) {
-    const w = 70 + r() * 70;
-    const dip = r() * 12;
-    granite(g, x, v.y + dip, w - 2, backH - dip + 4, Math.floor(r() * 20) - 18, r);
+    const w = 50 + r() * 90;
+    const dip = 10 + r() * 22;
+    granite(g, x, v.y + dip, w - 2, backH - dip + 6, Math.floor(r() * 20) - 22, r);
     snowCap(g, x, v.y + dip, w - 2, r);
     x += w;
   }
@@ -218,7 +226,29 @@ export function drawQuarryLedge(g, cam, t) {
     g.beginPath(); g.moveTo(x + w - 2, frontTop + 6); g.lineTo(x + w - 4, lip - 4); g.stroke();
     x += w;
   }
-  const feet = frontTop + Math.min(62, bottom - frontTop - 8);
+  const feet = frontTop + Math.min(58, bottom - frontTop - 18);
+  // The cut face dropping from the crowd's ledge to the ice: drill-split, warm at the lip,
+  // in cold shadow where it meets the ice, with icicles hanging from the ledge
+  const faceTop = feet + 2;
+  const face = g.createLinearGradient(0, faceTop, 0, bottom + 8);
+  face.addColorStop(0, '#8a7a70');
+  face.addColorStop(0.35, '#5c524e');
+  face.addColorStop(1, '#262833');
+  g.fillStyle = face;
+  g.beginPath();
+  g.moveTo(v.x, faceTop);
+  g.lineTo(v.x + v.w, faceTop);
+  for (let x = v.x + v.w; x >= v.x - 12; x -= 12) g.lineTo(x, bottom + 2 + ((x * 37) % 13) * 0.6);
+  g.closePath(); g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.3)';
+  for (let x = v.x + 6; x < v.x + v.w; x += 11) g.fillRect(x, faceTop + 4, 2, bottom - faceTop - 2 - ((x * 13) % 7));
+  g.fillStyle = '#f4f7fa';
+  g.fillRect(v.x, faceTop - 2, v.w, 3);
+  g.fillStyle = 'rgba(215,240,255,0.9)';
+  for (let x = v.x + 9; x < v.x + v.w; x += 23 + ((x * 7) % 17)) {
+    const len = 5 + ((x * 31) % 11);
+    g.beginPath(); g.moveTo(x - 2.5, faceTop + 1); g.lineTo(x + 2.5, faceTop + 1); g.lineTo(x, faceTop + 1 + len); g.fill();
+  }
   drawDerrickFoot(g, DERRICK_X, feet, v.y + 4);
   drawCarvedStone(g, CARVED_STONE_X, feet);
   for (const p of crowd) {

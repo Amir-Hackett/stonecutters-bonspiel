@@ -1,5 +1,5 @@
 // The ice from above: clear pebbled sheet, the house in saturated blue, white and violet,
-// the hog, tee, centre and back lines, the polished lanes the brooms leave, every stone's path,
+// the hog, tee, centre and back lines, every stone's path with the brush trail where it was swept,
 // and the stones themselves: grey granite with a coloured cap and handle that turns as they rotate.
 
 import { SHEET, HOUSE, STONE_RADIUS } from './sheet-geometry.js';
@@ -92,41 +92,6 @@ export function drawSheet(g, cam) {
   g.fillRect(x0 - 8, y0 - 8, SHEET.boardsX * s + 16, 4);
   g.fillRect(x0 - 8, y0 + SHEET.halfWidth * 2 * s + 4, SHEET.boardsX * s + 16, 4);
   g.drawImage(iceCanvas, x0, y0, SHEET.boardsX * s, SHEET.halfWidth * 2 * s);
-}
-
-/** The lanes the brooms have polished this end: a glossy sheen that later stones run faster on. */
-let polishCanvas = null;
-/**
- * The lanes the brooms have polished this end: one smooth glossy lane, the same pale blue-white as
- * the brush trail it continues. The polish map is drawn one pixel per cell and stretched smoothly.
- */
-export function drawPolish(g, cam, map) {
-  if (!polishCanvas) polishCanvas = document.createElement('canvas');
-  if (polishCanvas.width !== map.cols || polishCanvas.height !== map.rows) { polishCanvas.width = map.cols; polishCanvas.height = map.rows; }
-  const pg = polishCanvas.getContext('2d');
-  const img = pg.createImageData(map.cols, map.rows);
-  let any = false;
-  for (let i = 0; i < map.polish.length; i++) {
-    const p = map.polish[i];
-    if (p < 0.04) continue;
-    any = true;
-    img.data[i * 4] = 205; img.data[i * 4 + 1] = 238; img.data[i * 4 + 2] = 255;
-    img.data[i * 4 + 3] = Math.round(255 * Math.min(0.85, 0.25 + p * 0.6));
-  }
-  if (!any) return;
-  pg.putImageData(img, 0, 0);
-  const [x0, y0] = toScreen(cam, map.x0, -SHEET.halfWidth);
-  const s = cam.scale;
-  g.save();
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(polishCanvas, x0, y0, map.cols * map.cell * s, map.rows * map.cell * s);
-  // Gloss: the lane catches the sky in one soft highlight along its middle
-  g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = 0.35;
-  g.filter = 'blur(2px)';
-  g.drawImage(polishCanvas, x0, y0 - 0.04 * s, map.cols * map.cell * s, map.rows * map.cell * s * 0.98);
-  g.restore();
 }
 
 /**

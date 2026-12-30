@@ -41,7 +41,7 @@ export function sceneFromUrl(params) {
   g.autoplay = true;
   beginMatch(g);
   if (shot === 'cover') {
-    playToEnd(g, 3);
+    playToEnd(g, Number(params.get('end') || 4));
     // Play on to a Red stone late in the end with stones of both colours in the house.
     while (!(teamToThrow(g.match) === PLAYER && g.match.stoneInEnd >= 9 && (g.call.kind === 'draw' || g.call.kind === 'freeze'))) {
       playOneStone(g);

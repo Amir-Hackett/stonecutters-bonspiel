@@ -83,22 +83,36 @@ export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta, stones 
   g.fillStyle = '#0a7fd0';
   g.beginPath(); g.arc(nx, ny, 7, 0, Math.PI * 2); g.fill();
   if (delta && delta.farther > 0.05) {
-    const top = toScreen(cam, 0, -SHEET.halfWidth)[1];
-    const text = `SWEPT LINE: +${delta.farther.toFixed(1)} m farther · ${delta.straighter.toFixed(2)} m less curl`;
-    g.font = '800 18px system-ui, sans-serif';
+    // The ghost: the same stone resting where it would have stopped with no brooms on it
+    const r = STONE_RADIUS * cam.scale;
+    g.fillStyle = 'rgba(40,50,80,0.28)';
+    g.beginPath(); g.arc(ux, uy, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(20,30,60,0.9)'; g.lineWidth = 2; g.setLineDash([5, 4]);
+    g.beginPath(); g.arc(ux, uy, r, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+    // The gap, measured on the ice like a tape between ghost and the line the brooms put it on
+    g.strokeStyle = '#fff6d8'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(ux, uy); g.lineTo(nx, ny); g.stroke();
+    const tx = -(ny - uy); const ty = nx - ux; const tl = Math.hypot(tx, ty) || 1;
+    for (const [px, py] of [[ux, uy], [nx, ny]]) {
+      g.beginPath(); g.moveTo(px - (tx / tl) * 9, py - (ty / tl) * 9); g.lineTo(px + (tx / tl) * 9, py + (ty / tl) * 9); g.stroke();
+    }
+    const gap = Math.hypot(nowLine.x - unswept.x, nowLine.y - unswept.y);
+    const text = `+${gap.toFixed(1)} m`;
+    g.font = '900 24px system-ui, sans-serif';
     const w = g.measureText(text).width + 14;
-    const [tx, ty] = freeLabelSpot(g, cam, stones, Math.min(ux, nx) - w * 0.6, top + 16, w, 18, true);
-    tag(g, tx, ty, text, '#0096e6', '#fff', 18);
+    const [lx, ly] = freeLabelSpot(g, cam, stones, (ux + nx) / 2 - w / 2, (uy + ny) / 2 - 14, w, 24, false);
+    tag(g, lx, ly, text, '#fff6d8', '#14202e', 24);
     g.font = '800 14px system-ui, sans-serif';
-    const w2 = g.measureText('unswept line stops here').width + 14;
-    const [lx, ly] = freeLabelSpot(g, cam, stones, ux, uy, w2, 14, false);
-    // A leader from the label to the point, when the label had to stand off
-    const ex = Math.max(lx, Math.min(lx + w2, ux)); const ey = Math.max(ly - 13, Math.min(ly + 9, uy));
-    if (Math.hypot(ex - ux, ey - uy) > 14) {
+    const note = `no brooms: ${delta.straighter.toFixed(2)} m wider`;
+    const w2 = g.measureText(note).width + 14;
+    const [gx, gy] = freeLabelSpot(g, cam, stones, ux, uy, w2, 14, false);
+    const ex = Math.max(gx, Math.min(gx + w2, ux)); const ey = Math.max(gy - 13, Math.min(gy + 9, uy));
+    if (Math.hypot(ex - ux, ey - uy) > r + 4) {
       g.strokeStyle = 'rgba(20,30,60,0.85)'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(ux, uy); g.lineTo(ex, ey); g.stroke();
     }
-    tag(g, lx, ly, 'unswept line stops here', 'rgba(40,40,60,0.9)', '#fff', 14);
+    tag(g, gx, gy, note, 'rgba(20,30,60,0.92)', '#fff', 14);
   }
 }
 

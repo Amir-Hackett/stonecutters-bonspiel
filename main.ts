@@ -25,6 +25,7 @@ for (const folder of ['game', 'screenshots']) {
 
 try {
   writeFileSync(join(outDir, 'dossier.json'), buildDossier(outDir, caps));
+  console.log(`main.ts: game, screenshots and dossier.json written to ${outDir}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(`main.ts: no dossier.json written: ${err.message}`);

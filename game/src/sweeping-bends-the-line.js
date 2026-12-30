@@ -1,18 +1,18 @@
-// Sweeping, and the ice that remembers it.
+// Sweeping, and the ice under a stone.
 //
 // While the brooms work in front of a stone the ice under it is warmed: friction drops to 86% and
-// the curl to 50%, so a swept stone runs farther and straighter. Every stroke also polishes the
-// pebble in a grid of 20 cm cells; polish stays for the rest of the end, so any later stone that
-// crosses a polished lane runs a little faster and straighter there too (at full polish, friction
-// 94% and curl 78%). The ice is re-pebbled, polish wiped, between ends.
+// the curl to 50%, so a swept stone runs farther and straighter. Brooms also wear the pebble a
+// little, as on any sheet (at most 2% friction, 6% curl), until the ice is re-pebbled between ends.
+// The quarry's shadow sets how much the ice grips: stones curl more in the shade.
 
 import { SHEET } from './sheet-geometry.js';
+import { shadeOnIce } from './quarry-shadow-on-the-ice.js';
 
 export const SWEEP = {
   friction: 0.86,
   curl: 0.50,
-  polishFriction: 0.06,   // friction lost at full polish
-  polishCurl: 0.22,       // curl lost at full polish
+  polishFriction: 0.02,   // friction lost on fully worn pebble
+  polishCurl: 0.06,       // curl lost on fully worn pebble
   polishPerSecond: 0.9,   // how fast a cell polishes under the brooms
   staminaPerSecond: 0.11, // a full sweep reserve lasts about 9 s of brushing
   recoverPerStone: 0.55,
@@ -54,8 +54,9 @@ export function polishUnderBrooms(map, x, y, dt) {
 /** Friction and curl factors for the ice under a stone: swept now, polished earlier, or fresh. */
 export function iceUnderStone(map, stone, sweptNow) {
   const p = polishAt(map, stone.x, stone.y);
-  let friction = 1 - SWEEP.polishFriction * p;
-  let curl = 1 - SWEEP.polishCurl * p;
+  const shade = shadeOnIce(map.shade, stone.x, stone.y);
+  let friction = (1 - SWEEP.polishFriction * p) * shade.friction;
+  let curl = (1 - SWEEP.polishCurl * p) * shade.curl;
   if (sweptNow) {
     friction *= SWEEP.friction;
     curl *= SWEEP.curl;

@@ -1,10 +1,11 @@
-// One frame of the game: the quarry, the sheet, the paths and polish, the stones and the people
+// One frame of the game: the quarry, the sheet and the rim's shadow on it, the paths, the stones and the people
 // on the ice, the proof overlays, the scoreboard, the slates, the whole-sheet strip and the hint.
 
 import { W, H, LAYOUT, easeCamera, toScreen, setHouseCam } from './camera-and-layout.js';
 import { drawQuarry, drawDuskLight } from './render-quarry-rink.js';
 import { drawQuarryLedge, drawLedgeShadowsOnIce } from './render-quarry-ledge-and-crowd.js';
-import { drawSheet, drawPolish, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
+import { drawQuarryShadow } from './render-quarry-shadow.js';
+import { drawSheet, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
 import { drawSweepers, drawSkip, sweeperSpots } from './render-sweepers.js';
 import { drawClubScoreboard } from './render-club-scoreboard.js';
 import { drawShotSlate, drawHouseSlate, drawControlHint, drawSkipFace } from './render-skip-slate.js';
@@ -16,7 +17,7 @@ import { weightName } from './shot-calls-and-weights.js';
 import { RIVAL_SKIPS } from './opponent-plans-its-end.js';
 import { isMuted } from './sound-effects.js';
 
-export const IDEA_LINE = 'Every sweep polishes the ice for the rest of the end: plan your lanes.';
+export const IDEA_LINE = 'The sun sets behind the quarry: its shadow creeps across the ice, and stones curl more in the shade.';
 
 function hintFor(g) {
   const mute = isMuted() ? 'M: sound on' : 'M: mute';
@@ -24,7 +25,7 @@ function hintFor(g) {
     case 'menu': return ['Press 1, 2 or 3 to pick your rival · 4 to change the ends · Enter or click to start', mute];
     case 'aim': return ['Mouse: place the broom · Wheel or W/S: weight · Q/E: turn · Hold the left button to slide', `C: take the skip's call again · ${mute}`];
     case 'slide': return ['Let go of the button as the marker crosses the white called-weight line', 'Early is light, late is heavy'];
-    case 'running': return g.thrown && g.thrown.team === PLAYER ? ['Hold Space to sweep: farther, straighter, and the lane stays polished', `F: fast-forward · ${mute}`] : [`${g.rival.name}'s sweepers have the stone · hold F to fast-forward`, mute];
+    case 'running': return g.thrown && g.thrown.team === PLAYER ? ['Hold Space to sweep: the stone runs farther and straighter', `F: fast-forward · ${mute}`] : [`${g.rival.name}'s sweepers have the stone · hold F to fast-forward`, mute];
     case 'rivalAim': return [`${g.rival.name} is calling the shot…`, mute];
     case 'settled': return [g.ruleNote || 'Stones at rest', mute];
     case 'endScore': return ['Press Enter or click: the end goes on the board, the hammer passes', mute];
@@ -57,7 +58,7 @@ function drawMenu(g, ctx) {
   ctx.textAlign = 'center'; ctx.fillStyle = '#ffd25a';
   ctx.font = "900 44px Georgia, 'Times New Roman', serif";
   ctx.fillText("STONECUTTERS' BONSPIEL", W / 2, v.y + 90);
-  ctx.fillStyle = '#efe6cf'; ctx.font = '700 18px system-ui, sans-serif';
+  ctx.fillStyle = '#efe6cf'; ctx.font = '700 15px system-ui, sans-serif';
   ctx.fillText(IDEA_LINE, W / 2, v.y + 124);
   RIVAL_SKIPS.forEach((s, i) => {
     const x = v.x + 380 + i * 260; const y = v.y + 200;
@@ -85,7 +86,7 @@ export function drawFrame(ctx, g, dt) {
   ctx.save();
   clipToView(ctx);
   drawSheet(ctx, cam);
-  drawPolish(ctx, cam, g.match.sheet.polish);
+  drawQuarryShadow(ctx, cam, g.match.sheet.polish.shade);
   drawLedgeShadowsOnIce(ctx, cam);
   drawDuskLight(ctx, cam);
   const stones = g.match.sheet.stones;
@@ -137,8 +138,8 @@ export function drawFrame(ctx, g, dt) {
     ctx.fillStyle = '#ffd25a'; ctx.font = '900 12px system-ui, sans-serif'; ctx.textAlign = 'left';
     ctx.fillText("STONECUTTERS' BONSPIEL", r.x + 10, r.y + 17);
     ctx.fillStyle = '#efe6cf'; ctx.font = '700 12px system-ui, sans-serif';
-    ctx.fillText('Every sweep polishes the ice', r.x + 10, r.y + 35);
-    ctx.fillText('for the rest of the end: plan your lanes.', r.x + 10, r.y + 51);
+    ctx.fillText('The quarry\'s shadow creeps across', r.x + 10, r.y + 35);
+    ctx.fillText('the ice: stones curl more in the shade.', r.x + 10, r.y + 51);
   }
 }
 

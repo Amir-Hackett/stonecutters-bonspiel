@@ -6,6 +6,7 @@ import { SHEET, STONES_PER_END } from './sheet-geometry.js';
 import { stoneSpeed, stoneRpm } from './stone-slide-and-curl.js';
 import { STEP, deliverStone, stepSheet, restingPointAlone, restingPointFrom } from './simulate-shot.js';
 import { SWEEP, copyPolishMap } from './sweeping-bends-the-line.js';
+import { shadowDepth, shadeAt } from './quarry-shadow-on-the-ice.js';
 import { snapshotStones, applyDeliveryRules } from './rules-hog-backline-free-guard-zone.js';
 import { scoreTheEnd, shotStone } from './score-the-end.js';
 import { newMatch, teamToThrow, stoneNumberFor, stonesLeft, closeEnd, endIsComplete, isLastStone } from './hammer-and-last-stone.js';
@@ -78,6 +79,8 @@ export function startTurn(g) {
   g.stamina = Math.min(1, g.stamina + SWEEP.recoverPerStone);
   g.camTarget = { cx: VIEW_CX, scale: VIEW_SCALE };
   g.houseBefore = shotStone(m.sheet.stones);
+  // The sun is lower for every stone: the quarry's shadow reaches farther across the sheet
+  m.sheet.polish.shade = shadowDepth(m.end - 1, m.stoneInEnd, m.ends);
   const plan = planNextShot(m.sheet, planContext(g, team, team === PLAYER ? PLAYER_SKIP : g.rival));
   g.call = plan.call;
   g.calledShot = plan.shot;
