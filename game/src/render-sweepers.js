@@ -3,6 +3,7 @@
 
 import { toScreen } from './camera-and-layout.js';
 import { TEAM_COLOURS } from './render-sheet-and-stones.js';
+import { SHEET } from './sheet-geometry.js';
 
 /**
  * A person seen from above, in sheet metres: braced legs, shoulders turned to the broom, both hands
@@ -47,23 +48,33 @@ function drawPerson(g, cam, body, broom, travel, col, lean, stride) {
   const hand2 = { x: body.x + fx * 0.56, y: body.y + fy * 0.56 };
   const [h1x, h1y] = P(body.x + fx * 0.22, body.y + fy * 0.22);
   const [bx, by] = P(broom.x, broom.y);
-  g.strokeStyle = '#3a2614'; g.lineWidth = 0.07 * s;
+  g.strokeStyle = '#3a2614'; g.lineWidth = 0.042 * s;
   g.beginPath(); g.moveTo(h1x, h1y); g.lineTo(bx, by); g.stroke();
-  g.strokeStyle = '#a8743c'; g.lineWidth = 0.045 * s;
+  g.strokeStyle = '#d2a066'; g.lineWidth = 0.022 * s;
   g.beginPath(); g.moveTo(h1x, h1y); g.lineTo(bx, by); g.stroke();
   g.save();
   g.translate(bx, by); g.rotate(dir);
-  g.fillStyle = '#151515';
-  g.beginPath(); g.roundRect(-0.08 * s, -0.2 * s, 0.16 * s, 0.4 * s, 0.04 * s); g.fill();
+  // The head: a dark pad across the path with a thin team-colour band, not a post
+  g.fillStyle = '#1a1a1a';
+  g.beginPath(); g.roundRect(-0.07 * s, -0.16 * s, 0.14 * s, 0.32 * s, 0.05 * s); g.fill();
   g.fillStyle = col.main;
-  g.beginPath(); g.roundRect(-0.055 * s, -0.175 * s, 0.11 * s, 0.35 * s, 0.03 * s); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.4)';
-  g.fillRect(-0.02 * s, -0.16 * s, 0.03 * s, 0.32 * s);
+  g.beginPath(); g.roundRect(-0.02 * s, -0.13 * s, 0.04 * s, 0.26 * s, 0.02 * s); g.fill();
   g.restore();
-  // Arms: solid padded sleeves from each shoulder to a gloved hand on the shaft
+  // Shoulders from above: broad across, shallow front to back, hunched toward the broom
+  const [cx, cy] = P(body.x + fx * lean2, body.y + fy * lean2);
+  g.save(); g.translate(cx, cy); g.rotate(face);
+  g.fillStyle = col.dark;
+  g.beginPath(); g.ellipse(-0.02 * s, 0, 0.22 * s, 0.37 * s, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = col.main;
+  g.beginPath(); g.ellipse(-0.03 * s, 0, 0.19 * s, 0.34 * s, 0, 0, Math.PI * 2); g.fill();
+  // The team's white yoke across the back of the shoulders
+  g.strokeStyle = '#f6f1e4'; g.lineWidth = 0.05 * s;
+  g.beginPath(); g.ellipse(-0.03 * s, 0, 0.13 * s, 0.3 * s, 0, Math.PI * 0.62, Math.PI * 1.38); g.stroke();
+  g.restore();
+  // Arms over the shoulders: sleeves reaching forward to both gloves on the one shaft
   const shoulders = [-1, 1].map((k) => ({ x: body.x + ax * 0.27 * k + fx * lean2, y: body.y + ay * 0.27 * k + fy * lean2 }));
-  for (const [w, c] of [[0.16, col.dark], [0.12, col.main]]) {
-    g.strokeStyle = c; g.lineWidth = w * s;
+  for (const [w, c] of [[0.15, col.dark], [0.105, col.main]]) {
+    g.strokeStyle = c; g.lineWidth = w * s; g.lineCap = 'round';
     for (const [sh, hand] of [[shoulders[0], hand1], [shoulders[1], hand2]]) {
       const [a1, a2] = P(sh.x, sh.y); const [b1, b2] = P(hand.x, hand.y);
       g.beginPath(); g.moveTo(a1, a2); g.lineTo(b1, b2); g.stroke();
@@ -71,38 +82,65 @@ function drawPerson(g, cam, body, broom, travel, col, lean, stride) {
   }
   for (const hand of [hand1, hand2]) {
     const [hx, hy] = P(hand.x, hand.y);
-    g.fillStyle = '#111'; g.beginPath(); g.arc(hx, hy, 0.075 * s, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#3a3a3a'; g.beginPath(); g.arc(hx - 0.015 * s, hy - 0.015 * s, 0.04 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f6f1e4'; g.beginPath(); g.arc(hx, hy, 0.085 * s, 0, Math.PI * 2); g.fill(); // cuff
+    g.fillStyle = '#111'; g.beginPath(); g.arc(hx, hy, 0.065 * s, 0, Math.PI * 2); g.fill();
   }
-  // A wide back in a padded jacket, turned to the broom, with a white team stripe
-  const [cx, cy] = P(body.x + fx * lean2, body.y + fy * lean2);
+  // Head bent over the broom: a dark knit hat with a white pompom, the face's edge showing in front
   g.save(); g.translate(cx, cy); g.rotate(face);
-  g.fillStyle = col.dark;
-  g.beginPath(); g.roundRect(-0.22 * s, -0.36 * s, 0.4 * s, 0.72 * s, 0.17 * s); g.fill();
-  g.fillStyle = col.main;
-  g.beginPath(); g.roundRect(-0.19 * s, -0.33 * s, 0.34 * s, 0.66 * s, 0.15 * s); g.fill();
-  g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 0.015 * s; // quilting
-  for (const q of [-0.18, 0, 0.18]) { g.beginPath(); g.moveTo(-0.17 * s, q * s); g.lineTo(0.13 * s, q * s); g.stroke(); }
-  g.fillStyle = '#f6f1e4';
-  g.fillRect(-0.06 * s, -0.33 * s, 0.07 * s, 0.66 * s);
-  // Head pushed forward with the effort, in a round knit hat with a pompom
-  const hx = 0.12 * s + lean * 0.04 * s;
+  const hx = 0.13 * s + lean * 0.05 * s;
   g.fillStyle = '#e2b892';
-  g.beginPath(); g.arc(hx + 0.04 * s, 0, 0.13 * s, 0, Math.PI * 2); g.fill();
-  g.fillStyle = col.dark;
-  g.beginPath(); g.arc(hx, 0, 0.135 * s, 0, Math.PI * 2); g.fill();
-  g.fillStyle = col.main;
-  g.beginPath(); g.arc(hx - 0.01 * s, 0, 0.11 * s, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#f6f1e4'; g.lineWidth = 0.025 * s;
-  g.beginPath(); g.arc(hx, 0, 0.12 * s, -Math.PI * 0.35, Math.PI * 0.35); g.stroke();
+  g.beginPath(); g.arc(hx + 0.05 * s, 0, 0.12 * s, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1d2433';
+  g.beginPath(); g.arc(hx, 0, 0.13 * s, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = col.main; g.lineWidth = 0.035 * s; // a team-colour band round the hat
+  g.beginPath(); g.arc(hx, 0, 0.11 * s, Math.PI * 0.6, Math.PI * 1.4); g.stroke();
   g.fillStyle = '#f6f1e4';
-  g.beginPath(); g.arc(hx - 0.02 * s, 0, 0.055 * s, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(hx - 0.01 * s, 0, 0.055 * s, 0, Math.PI * 2); g.fill();
   g.restore();
 }
 
 /**
  * Two sweepers in front of a running stone; `sweeping` makes them scrub, `t` drives the stroke.
  */
+/** The winning crew on the ice round the house, jumping, brooms held high (from above: the brooms
+ *  and the people are lifted off their shadows). */
+export function drawCelebration(g, cam, team, t) {
+  const col = TEAM_COLOURS[team];
+  const s = cam.scale * 0.78;
+  const crew = [
+    // Below the house, clear of the measure labels that stand beside it
+    { x: SHEET.teeX - 3.2, y: 1.55, a: 0.45, lift: 0.3 },
+    { x: SHEET.teeX - 1.55, y: 2.0, a: 1.2, lift: 0.22 },
+    { x: SHEET.teeX + 1.05, y: 2.0, a: 1.9, lift: 0.26 },
+  ];
+  for (const p of crew) {
+    const [x, y] = toScreen(cam, p.x, p.y);
+    const lift = p.lift * s;
+    // Shadow on the ice, left behind by the jump
+    g.fillStyle = 'rgba(10,15,40,0.35)';
+    g.beginPath(); g.ellipse(x + lift * 0.6, y + lift, 0.3 * s, 0.24 * s, p.a, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(x, y); g.rotate(p.a);
+    // Both arms up and out, the broom shaken over the head
+    g.strokeStyle = col.dark; g.lineCap = 'round'; g.lineWidth = 0.13 * s;
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(0, k * 0.2 * s); g.lineTo(0.38 * s, k * 0.42 * s); g.stroke(); }
+    g.strokeStyle = col.main; g.lineWidth = 0.09 * s;
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(0, k * 0.2 * s); g.lineTo(0.36 * s, k * 0.4 * s); g.stroke(); }
+    g.fillStyle = '#111';
+    for (const k of [-1, 1]) { g.beginPath(); g.arc(0.4 * s, k * 0.43 * s, 0.06 * s, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = '#3a2a1c'; g.lineWidth = 0.06 * s;
+    g.beginPath(); g.moveTo(0.4 * s, -0.75 * s); g.lineTo(0.4 * s, 0.75 * s); g.stroke();
+    g.fillStyle = col.dark; g.fillRect(0.3 * s, 0.72 * s, 0.2 * s, 0.34 * s);
+    g.fillStyle = col.main; g.fillRect(0.33 * s, 0.75 * s, 0.14 * s, 0.28 * s);
+    // Shoulders, yoke and hat
+    g.fillStyle = col.dark; g.beginPath(); g.ellipse(-0.02 * s, 0, 0.2 * s, 0.33 * s, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = col.main; g.beginPath(); g.ellipse(-0.03 * s, 0, 0.17 * s, 0.3 * s, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e2b892'; g.beginPath(); g.arc(0.08 * s, 0, 0.12 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1d2433'; g.beginPath(); g.arc(0.02 * s, 0, 0.12 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f6f1e4'; g.beginPath(); g.arc(0.01 * s, 0, 0.05 * s, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+}
+
 export function drawSweepers(g, cam, stone, sweeping, t) {
   const col = TEAM_COLOURS[stone.team];
   const v = Math.hypot(stone.vx, stone.vy) || 1;
@@ -112,8 +150,8 @@ export function drawSweepers(g, cam, stone, sweeping, t) {
   for (const side of [-1, 1]) {
     const phase = side > 0 ? stroke : -stroke;
     // Each sweeper scrubs across the path just in front of the stone; idle brooms ride ahead.
-    const ahead = sweeping ? 0.42 + (side > 0 ? 0.22 : 0) : 0.75;
-    const across = sweeping ? phase * 0.12 + side * 0.03 : side * 0.3;
+    const ahead = sweeping ? 0.3 + (side > 0 ? 0.12 : 0) : 0.36;
+    const across = sweeping ? phase * 0.1 + side * 0.04 : side * 0.26;
     const broom = { x: stone.x + ux * ahead - uy * across, y: stone.y + uy * ahead + ux * across };
     const walk = Math.sin(t * 6 + side * 1.7);
     drawPerson(g, cam, sweeperBody(stone, side), broom, { x: ux, y: uy }, col, sweeping ? 1 : 0.2, walk);
@@ -124,8 +162,9 @@ export function drawSweepers(g, cam, stone, sweeping, t) {
 function sweeperBody(stone, side) {
   const v = Math.hypot(stone.vx, stone.vy) || 1;
   const ux = stone.vx / v; const uy = stone.vy / v;
-  const along = 0.75 + (side > 0 ? 0.35 : 0);
-  return { x: stone.x + ux * along - uy * side * 0.82, y: stone.y + uy * along + ux * side * 0.82 };
+  // Level with the stone, just ahead of it, beside the path (not out on the line it is running to)
+  const along = 0.12 + (side > 0 ? 0.14 : 0);
+  return { x: stone.x + ux * along - uy * side * 0.78, y: stone.y + uy * along + ux * side * 0.78 };
 }
 
 /** Where the two sweepers stand beside a running stone, as circles labels must keep clear of. */

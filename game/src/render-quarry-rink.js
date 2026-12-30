@@ -82,20 +82,12 @@ export function drawQuarry(g, cam, t) {
  * Dusk on the ice: cold and clear. The warmth stays at the edge by the fires (drawn with the
  * ledge); the open sheet only cools toward the far side and the corners of the view.
  */
-export function drawDuskLight(g, cam) {
+export function drawDuskLight(g, cam, dusk = 0) {
   const v = LAYOUT.view;
-  g.save();
-  g.globalCompositeOperation = 'multiply';
-  const dusk = g.createLinearGradient(0, v.y, 0, v.y + v.h);
-  dusk.addColorStop(0, '#ffffff');
-  dusk.addColorStop(0.6, '#f2f5fb');
-  dusk.addColorStop(1, '#ccd7ee');
-  g.fillStyle = dusk;
-  g.fillRect(v.x, v.y, v.w, v.h);
-  g.restore();
+  // The whole pit dims as the match goes into the dusk; the edges go first
   const vig = g.createRadialGradient(v.x + v.w * 0.6, v.y + v.h * 0.6, v.h * 0.45, v.x + v.w * 0.6, v.y + v.h * 0.6, v.w * 0.8);
-  vig.addColorStop(0, 'rgba(20,35,80,0)');
-  vig.addColorStop(1, 'rgba(20,35,80,0.28)');
+  vig.addColorStop(0, 'rgba(20,25,70,0)'); // the house never dims
+  vig.addColorStop(1, `rgba(20,25,70,${0.16 + 0.12 * dusk})`);
   g.fillStyle = vig;
   g.fillRect(v.x, v.y, v.w, v.h);
 }

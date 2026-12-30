@@ -18,12 +18,17 @@ export const ICE_BOTTOM = '#bad2e2';
 const PX = 60; // texture pixels per metre
 let iceCanvas = null;
 
-function paintIce() {
+let markingsCanvas = null;
+
+/** The ice texture with its markings, or (markingsOnly) just the rings and lines on clear canvas,
+ *  so the low sun can warm the ice without muddying the rings. */
+function paintIce(markingsOnly = false) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(SHEET.boardsX * PX);
   c.height = Math.ceil(SHEET.halfWidth * 2 * PX);
   const g = c.getContext('2d');
   const r = seededRandom(5);
+  if (markingsOnly) { paintMarkings(g); return c; }
   const grad = g.createLinearGradient(0, 0, 0, c.height);
   grad.addColorStop(0, ICE_TOP);
   grad.addColorStop(0.5, '#d4e6f0');
@@ -49,6 +54,26 @@ function paintIce() {
     g.fillStyle = r() < 0.5 ? 'rgba(110,150,175,0.22)' : 'rgba(255,255,255,0.55)';
     g.fillRect(r() * c.width, r() * c.height, 1.4, 1.4);
   }
+  // Faint old tracks of the stones played today, curling in from the far hog line
+  g.lineWidth = 0.16 * PX;
+  for (let i = 0; i < 26; i++) {
+    const y0 = (r() - 0.5) * 1.6; const bend = (r() < 0.5 ? -1 : 1) * (0.4 + r() * 0.9); const len = 4 + r() * 4.5;
+    g.strokeStyle = `rgba(150,175,195,${0.05 + r() * 0.06})`;
+    g.beginPath();
+    for (let k = 0; k <= 20; k++) {
+      const x = SHEET.farHogX - 3 + (k / 20) * len; const u = k / 20;
+      const y = y0 + bend * u * u;
+      const px = x * PX; const py = (y + SHEET.halfWidth) * PX;
+      k ? g.lineTo(px, py) : g.moveTo(px, py);
+    }
+    g.stroke();
+  }
+  paintMarkings(g);
+  return c;
+}
+
+/** The house rings, the hog, tee, back and centre lines, and the hacks. */
+function paintMarkings(g) {
   g.setTransform(PX, 0, 0, PX, 0, SHEET.halfWidth * PX);
   for (const tx of [SHEET.nearTeeX, SHEET.teeX]) {
     const rings = [[HOUSE.r12, RING.r12], [HOUSE.r8, RING.r8], [HOUSE.r4, RING.r4], [HOUSE.button, RING.button]];
@@ -70,7 +95,13 @@ function paintIce() {
   // Hacks
   g.fillStyle = '#222';
   g.fillRect(-0.05, -0.2, 0.2, 0.12); g.fillRect(-0.05, 0.08, 0.2, 0.12);
-  return c;
+}
+
+/** The rings and lines again, over the warm light, so they stay clean and saturated in the sun. */
+export function drawMarkings(g, cam) {
+  if (!markingsCanvas) markingsCanvas = paintIce(true);
+  const [x0, y0] = toScreen(cam, 0, -SHEET.halfWidth);
+  g.drawImage(markingsCanvas, x0, y0, SHEET.boardsX * cam.scale, SHEET.halfWidth * 2 * cam.scale);
 }
 
 /** The sheet itself with its boards. */
