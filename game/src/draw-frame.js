@@ -10,7 +10,7 @@ import { drawSheet, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './ren
 import { drawSweepers, drawSkip, sweeperSpots, drawCelebration } from './render-sweepers.js';
 import { drawClubScoreboard } from './render-club-scoreboard.js';
 import { drawShotSlate, drawHouseSlate, drawControlHint, drawSkipFace } from './render-skip-slate.js';
-import { drawCalledLine, drawSuggestedLine, drawSweptAgainstUnswept, drawContactFlash, drawHouseMeasure, drawBanner, drawTag } from './render-proof-overlays.js';
+import { drawCalledLine, drawSuggestedLine, drawSunAgainstShade, drawSweptAgainstUnswept, drawContactFlash, drawHouseMeasure, drawBanner, drawTag } from './render-proof-overlays.js';
 import { drawWholeSheetStrip } from './render-whole-sheet-strip.js';
 import { drawSideColumn } from './render-side-column.js';
 import { drawSkipChoice } from './render-skip-choice.js';
@@ -106,6 +106,7 @@ export function drawFrame(ctx, g, dt) {
   drawStoneGlints(ctx, cam, stones, shade, STONE_RADIUS);
   if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true, stones);
   if (g.choice && (g.phase === 'aim' || g.frozen)) drawSkipChoice(ctx, cam, g.choice, stones);
+  if (g.sunShade) drawSunAgainstShade(ctx, cam, g.sunShade.sun, g.sunShade.shade, g.sunShade.gap);
   if (brooms) drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
   if (g.celebrate) drawCelebration(ctx, cam, g.celebrate.team, t);
   for (const h of g.hitFlash) drawContactFlash(ctx, cam, h, h.age);
