@@ -17,67 +17,84 @@ function drawPerson(g, cam, body, broom, travel, col, lean, stride) {
   const ax = -fy / fl; const ay = fx / fl; // across the shoulders
   // Long dusk shadow, cast toward the bottom of the screen
   const [sx, sy] = P(body.x + 0.15, body.y + 0.35);
-  g.fillStyle = 'rgba(15,20,40,0.2)';
-  g.beginPath(); g.ellipse(sx, sy, 0.2 * s, 0.42 * s, 0.25, 0, Math.PI * 2); g.fill();
-  // Legs braced apart along the line of travel, feet in grippers
-  g.lineCap = 'round';
+  g.fillStyle = 'rgba(25,40,90,0.24)';
+  g.beginPath(); g.ellipse(sx, sy, 0.3 * s, 0.6 * s, 0.35, 0, Math.PI * 2); g.fill();
+  const dir = Math.atan2(travel.y, travel.x);
+  // Legs: bent, braced apart along the line of travel, dark trousers, shoes planted on the ice
+  g.lineCap = 'round'; g.lineJoin = 'round';
   for (const k of [-1, 1]) {
-    const foot = { x: body.x + travel.x * (0.32 * k + stride * 0.08 * k) - ax * 0.08, y: body.y + travel.y * (0.32 * k + stride * 0.08 * k) - ay * 0.08 };
-    const [hx, hy] = P(body.x + travel.x * 0.06 * k, body.y + travel.y * 0.06 * k);
-    const [fx2, fy2] = P(foot.x, foot.y);
-    g.strokeStyle = '#2b2b33'; g.lineWidth = 0.1 * s;
-    g.beginPath(); g.moveTo(hx, hy); g.lineTo(fx2, fy2); g.stroke();
-    g.fillStyle = '#111';
-    g.beginPath(); g.ellipse(fx2, fy2, 0.07 * s, 0.05 * s, Math.atan2(travel.y, travel.x), 0, Math.PI * 2); g.fill();
+    // Feet planted behind the body (away from the broom), spread along the line of travel
+    const bx0 = -fx / fl; const by0 = -fy / fl;
+    const reach = 0.36 * k + stride * 0.1 * k;
+    const hip = { x: body.x + travel.x * 0.1 * k + bx0 * 0.12, y: body.y + travel.y * 0.1 * k + by0 * 0.12 };
+    const foot = { x: body.x + travel.x * reach + bx0 * 0.5, y: body.y + travel.y * reach + by0 * 0.5 };
+    const knee = { x: (hip.x + foot.x) / 2 + travel.x * 0.12 * k, y: (hip.y + foot.y) / 2 + travel.y * 0.12 * k };
+    const [h1, h2] = P(hip.x, hip.y); const [k1, k2] = P(knee.x, knee.y); const [f1, f2] = P(foot.x, foot.y);
+    g.strokeStyle = '#1c1f2a'; g.lineWidth = 0.17 * s;
+    g.beginPath(); g.moveTo(h1, h2); g.lineTo(k1, k2); g.lineTo(f1, f2); g.stroke();
+    g.strokeStyle = '#30364a'; g.lineWidth = 0.11 * s;
+    g.beginPath(); g.moveTo(h1, h2); g.lineTo(k1, k2); g.lineTo(f1, f2); g.stroke();
+    g.fillStyle = '#0d0d0d';
+    g.beginPath(); g.ellipse(f1, f2, 0.13 * s, 0.075 * s, dir, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.beginPath(); g.ellipse(f1 + Math.cos(dir) * 0.05 * s, f2 + Math.sin(dir) * 0.05 * s, 0.04 * s, 0.025 * s, dir, 0, Math.PI * 2); g.fill();
   }
-  // Broom: handle from the near hand to the head, head across the stone's path
-  const lean2 = 0.06 * lean;
-  const hand1 = { x: body.x + fx * 0.42 + ax * 0.05, y: body.y + fy * 0.42 + ay * 0.05 };
-  const hand2 = { x: body.x + fx * 0.68 - ax * 0.02, y: body.y + fy * 0.68 - ay * 0.02 };
-  const [h1x, h1y] = P(hand1.x, hand1.y);
+  // Broom: a stout handle from the hands to a head as wide as the stone, across its path
+  const lean2 = 0.07 * lean;
+  const hand1 = { x: body.x + fx * 0.36 + ax * 0.08, y: body.y + fy * 0.36 + ay * 0.08 };
+  const hand2 = { x: body.x + fx * 0.62 - ax * 0.02, y: body.y + fy * 0.62 - ay * 0.02 };
+  const [h1x, h1y] = P(body.x + fx * 0.2, body.y + fy * 0.2);
   const [bx, by] = P(broom.x, broom.y);
-  g.strokeStyle = '#6b4a2a'; g.lineWidth = 0.035 * s;
+  g.strokeStyle = '#3a2614'; g.lineWidth = 0.07 * s;
+  g.beginPath(); g.moveTo(h1x, h1y); g.lineTo(bx, by); g.stroke();
+  g.strokeStyle = '#a8743c'; g.lineWidth = 0.045 * s;
   g.beginPath(); g.moveTo(h1x, h1y); g.lineTo(bx, by); g.stroke();
   g.save();
-  g.translate(bx, by); g.rotate(Math.atan2(travel.y, travel.x));
-  g.fillStyle = '#1e1e1e';
-  g.fillRect(-0.06 * s, -0.21 * s, 0.12 * s, 0.42 * s);
-  g.fillStyle = col.light;
-  g.fillRect(-0.04 * s, -0.19 * s, 0.08 * s, 0.38 * s);
+  g.translate(bx, by); g.rotate(dir);
+  g.fillStyle = '#151515';
+  g.beginPath(); g.roundRect(-0.08 * s, -0.2 * s, 0.16 * s, 0.4 * s, 0.04 * s); g.fill();
+  g.fillStyle = col.main;
+  g.beginPath(); g.roundRect(-0.055 * s, -0.175 * s, 0.11 * s, 0.35 * s, 0.03 * s); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.4)';
+  g.fillRect(-0.02 * s, -0.16 * s, 0.03 * s, 0.32 * s);
   g.restore();
-  // Arms: each shoulder to a hand on the handle
-  const shoulders = [-1, 1].map((k) => ({ x: body.x + ax * 0.2 * k + fx * lean2, y: body.y + ay * 0.2 * k + fy * lean2 }));
-  g.strokeStyle = col.dark; g.lineWidth = 0.1 * s;
-  for (const [sh, hand] of [[shoulders[0], hand1], [shoulders[1], hand2]]) {
-    const [a1, a2] = P(sh.x, sh.y); const [b1, b2] = P(hand.x, hand.y);
-    g.beginPath(); g.moveTo(a1, a2); g.lineTo(b1, b2); g.stroke();
-  }
-  g.strokeStyle = col.main; g.lineWidth = 0.075 * s;
-  for (const [sh, hand] of [[shoulders[0], hand1], [shoulders[1], hand2]]) {
-    const [a1, a2] = P(sh.x, sh.y); const [b1, b2] = P(hand.x, hand.y);
-    g.beginPath(); g.moveTo(a1, a2); g.lineTo(b1, b2); g.stroke();
+  // Arms: solid padded sleeves from each shoulder to a gloved hand on the shaft
+  const shoulders = [-1, 1].map((k) => ({ x: body.x + ax * 0.27 * k + fx * lean2, y: body.y + ay * 0.27 * k + fy * lean2 }));
+  for (const [w, c] of [[0.16, col.dark], [0.12, col.main]]) {
+    g.strokeStyle = c; g.lineWidth = w * s;
+    for (const [sh, hand] of [[shoulders[0], hand1], [shoulders[1], hand2]]) {
+      const [a1, a2] = P(sh.x, sh.y); const [b1, b2] = P(hand.x, hand.y);
+      g.beginPath(); g.moveTo(a1, a2); g.lineTo(b1, b2); g.stroke();
+    }
   }
   for (const hand of [hand1, hand2]) {
     const [hx, hy] = P(hand.x, hand.y);
-    g.fillStyle = '#2a1d14'; g.beginPath(); g.arc(hx, hy, 0.045 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(hx, hy, 0.075 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3a3a3a'; g.beginPath(); g.arc(hx - 0.015 * s, hy - 0.015 * s, 0.04 * s, 0, Math.PI * 2); g.fill();
   }
-  // Shoulders and back: a jacket in the team's colour, turned to the broom
+  // A wide back in a padded jacket, turned to the broom, with a white team stripe
   const [cx, cy] = P(body.x + fx * lean2, body.y + fy * lean2);
   g.save(); g.translate(cx, cy); g.rotate(face);
   g.fillStyle = col.dark;
-  g.beginPath(); g.ellipse(0, 0, 0.16 * s, 0.27 * s, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.roundRect(-0.22 * s, -0.36 * s, 0.4 * s, 0.72 * s, 0.17 * s); g.fill();
   g.fillStyle = col.main;
-  g.beginPath(); g.ellipse(-0.01 * s, 0, 0.13 * s, 0.24 * s, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.25)';
-  g.fillRect(-0.12 * s, -0.02 * s, 0.22 * s, 0.04 * s); // reflective stripe across the back
-  // Head in a knit hat, pushed forward with the effort
-  g.fillStyle = '#e8c4a0';
-  g.beginPath(); g.arc(0.1 * s + lean * 0.03 * s, 0, 0.1 * s, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.roundRect(-0.19 * s, -0.33 * s, 0.34 * s, 0.66 * s, 0.15 * s); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 0.015 * s; // quilting
+  for (const q of [-0.18, 0, 0.18]) { g.beginPath(); g.moveTo(-0.17 * s, q * s); g.lineTo(0.13 * s, q * s); g.stroke(); }
+  g.fillStyle = '#f6f1e4';
+  g.fillRect(-0.06 * s, -0.33 * s, 0.07 * s, 0.66 * s);
+  // Head pushed forward with the effort, in a round knit hat with a pompom
+  const hx = 0.12 * s + lean * 0.04 * s;
+  g.fillStyle = '#e2b892';
+  g.beginPath(); g.arc(hx + 0.04 * s, 0, 0.13 * s, 0, Math.PI * 2); g.fill();
   g.fillStyle = col.dark;
-  g.beginPath(); g.arc(0.08 * s + lean * 0.03 * s, 0, 0.095 * s, Math.PI * 0.5, Math.PI * 1.5); g.fill();
-  g.beginPath(); g.arc(0.06 * s + lean * 0.03 * s, 0, 0.09 * s, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#f2efe6';
-  g.beginPath(); g.arc(0.04 * s + lean * 0.03 * s, 0, 0.035 * s, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(hx, 0, 0.135 * s, 0, Math.PI * 2); g.fill();
+  g.fillStyle = col.main;
+  g.beginPath(); g.arc(hx - 0.01 * s, 0, 0.11 * s, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#f6f1e4'; g.lineWidth = 0.025 * s;
+  g.beginPath(); g.arc(hx, 0, 0.12 * s, -Math.PI * 0.35, Math.PI * 0.35); g.stroke();
+  g.fillStyle = '#f6f1e4';
+  g.beginPath(); g.arc(hx - 0.02 * s, 0, 0.055 * s, 0, Math.PI * 2); g.fill();
   g.restore();
 }
 
@@ -97,9 +114,19 @@ export function drawSweepers(g, cam, stone, sweeping, t) {
     const across = sweeping ? phase * 0.14 + side * 0.03 : side * 0.32;
     const broom = { x: stone.x + ux * ahead - uy * across, y: stone.y + uy * ahead + ux * across };
     const walk = Math.sin(t * 6 + side * 1.7);
-    const body = { x: stone.x + ux * (0.55 + (side > 0 ? 0.25 : 0)) - uy * side * 0.82, y: stone.y + uy * (0.55 + (side > 0 ? 0.25 : 0)) + ux * side * 0.82 };
+    const body = { x: stone.x + ux * (0.5 + (side > 0 ? 0.3 : 0)) - uy * side * 0.95, y: stone.y + uy * (0.5 + (side > 0 ? 0.3 : 0)) + ux * side * 0.95 };
     drawPerson(g, cam, body, broom, { x: ux, y: uy }, col, sweeping ? 1 : 0.2, walk);
   }
+}
+
+/** Where the two sweepers stand beside a running stone, as circles labels must keep clear of. */
+export function sweeperSpots(stone) {
+  const v = Math.hypot(stone.vx, stone.vy) || 1;
+  const ux = stone.vx / v; const uy = stone.vy / v;
+  return [-1, 1].map((side) => {
+    const along = 0.5 + (side > 0 ? 0.3 : 0);
+    return { x: stone.x + ux * along - uy * side * 0.95, y: stone.y + uy * along + ux * side * 0.95, rad: 0.75, inPlay: true };
+  });
 }
 
 /** The skip in the house, broom held out on the ice where the thrower should aim. */

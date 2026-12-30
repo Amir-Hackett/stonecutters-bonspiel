@@ -2,9 +2,10 @@
 // on the ice, the proof overlays, the scoreboard, the slates, the whole-sheet strip and the hint.
 
 import { W, H, LAYOUT, easeCamera, toScreen, setHouseCam } from './camera-and-layout.js';
-import { drawQuarry, drawLampLight, drawCraneShadow } from './render-quarry-rink.js';
+import { drawQuarry, drawDuskLight } from './render-quarry-rink.js';
+import { drawQuarryLedge, drawLedgeShadowsOnIce } from './render-quarry-ledge-and-crowd.js';
 import { drawSheet, drawPolish, drawPaths, drawStone, clipToView, TEAM_COLOURS } from './render-sheet-and-stones.js';
-import { drawSweepers, drawSkip } from './render-sweepers.js';
+import { drawSweepers, drawSkip, sweeperSpots } from './render-sweepers.js';
 import { drawClubScoreboard } from './render-club-scoreboard.js';
 import { drawShotSlate, drawHouseSlate, drawControlHint, drawSkipFace } from './render-skip-slate.js';
 import { drawCalledLine, drawSweptAgainstUnswept, drawContactFlash, drawHouseMeasure, drawBanner, drawTag } from './render-proof-overlays.js';
@@ -23,7 +24,7 @@ function hintFor(g) {
     case 'menu': return ['Press 1, 2 or 3 to pick your rival · 4 to change the ends · Enter or click to start', mute];
     case 'aim': return ['Mouse: place the broom · Wheel or W/S: weight · Q/E: turn · Hold the left button to slide', `C: take the skip's call again · ${mute}`];
     case 'slide': return ['Let go of the button as the marker crosses the white called-weight line', 'Early is light, late is heavy'];
-    case 'running': return g.thrown && g.thrown.team === PLAYER ? ['Hold Space to sweep: farther and straighter, and the lane stays polished', `Hold F to fast-forward · ${mute}`] : [`${g.rival.name}'s sweepers have the stone · hold F to fast-forward`, mute];
+    case 'running': return g.thrown && g.thrown.team === PLAYER ? ['Hold Space to sweep: farther, straighter, and the lane stays polished', `F: fast-forward · ${mute}`] : [`${g.rival.name}'s sweepers have the stone · hold F to fast-forward`, mute];
     case 'rivalAim': return [`${g.rival.name} is calling the shot…`, mute];
     case 'settled': return [g.ruleNote || 'Stones at rest', mute];
     case 'endScore': return ['Press Enter or click: the end goes on the board, the hammer passes', mute];
@@ -85,8 +86,8 @@ export function drawFrame(ctx, g, dt) {
   clipToView(ctx);
   drawSheet(ctx, cam);
   drawPolish(ctx, cam, g.match.sheet.polish);
-  drawCraneShadow(ctx, cam);
-  drawLampLight(ctx, cam);
+  drawLedgeShadowsOnIce(ctx, cam);
+  drawDuskLight(ctx, cam);
   const stones = g.match.sheet.stones;
   drawPaths(ctx, cam, stones, g.thrown && g.thrown.id, g.hitsThisShot.map((h) => h.b).concat(g.hitsThisShot.map((h) => h.a)));
   if (g.phase === 'aim' || g.phase === 'slide' || g.phase === 'rivalAim') {
@@ -94,21 +95,21 @@ export function drawFrame(ctx, g, dt) {
     if (g.predicted) drawCalledLine(ctx, cam, g.predicted, team);
     drawSkip(ctx, cam, team, g.aim, t);
   }
-  if (g.phase === 'running' && g.unswept && g.nowLine && g.sweepDelta) drawSweptAgainstUnswept(ctx, cam, g.unswept, g.nowLine, g.sweepDelta, g.match.sheet.stones);
+  const brooms = g.thrown && g.thrown.inPlay && g.phase === 'running' && !g.hitsThisShot.length && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.5;
+  if (g.phase === 'running' && g.unswept && g.nowLine && g.sweepDelta) drawSweptAgainstUnswept(ctx, cam, g.unswept, g.nowLine, g.sweepDelta, brooms ? stones.concat(sweeperSpots(g.thrown)) : stones);
   const showMeasure = g.phase === 'endScore' || g.showMeasure;
   for (const st of stones) {
     if (!st.inPlay) continue;
     drawStone(ctx, cam, st, { number: true });
   }
   if (showMeasure) drawHouseMeasure(ctx, cam, rd.result.measured, rd.result.counting, true, stones);
-  if (g.thrown && g.thrown.inPlay && g.phase === 'running' && !g.hitsThisShot.length && Math.hypot(g.thrown.vx, g.thrown.vy) > 0.5) {
-    drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
-  }
+  if (brooms) drawSweepers(ctx, cam, g.thrown, g.sweepOn, t);
   for (const h of g.hitFlash) drawContactFlash(ctx, cam, h, h.age);
   if (g.overlayTags) for (const tg of g.overlayTags) { const [x, y] = toScreen(cam, tg.x, tg.y); drawTag(ctx, x + (tg.dx || 0), y + (tg.dy || 0), tg.text, tg.bg, tg.fg || '#111', tg.size || 15); }
+  drawQuarryLedge(ctx, cam, t);
   ctx.restore();
   if (g.phase === 'slide') drawSlideMeter(g, ctx);
-  if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub);
+  if (g.banner) drawBanner(ctx, g.banner.text, g.banner.colour, g.banner.sub, g.banner.caption);
   drawClubScoreboard(ctx, g.match, [TEAM_NAMES[0], `${g.rival.name}'s Gold`], g.phase === 'endScore' ? g.endResult : null);
   if (!LAYOUT.houseCam) {
     const s = LAYOUT.side;
@@ -128,12 +129,16 @@ export function drawFrame(ctx, g, dt) {
     ctx.fillText('HOUSE CAM · H for the full view', W - 14, H - 15);
   }
   if (g.phase === 'menu') drawMenu(g, ctx);
-  // The idea, in one line, on the bottom ledge
+  // The idea, at the foot of the side column, clear of the crowd and the ice
   if (!LAYOUT.houseCam) {
-    ctx.fillStyle = 'rgba(14,11,9,0.75)';
-    ctx.fillRect(10, H - 30, 690, 24);
-    ctx.fillStyle = '#ffd25a'; ctx.font = '800 15px system-ui, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(`STONECUTTERS' BONSPIEL · ${IDEA_LINE}`, 18, H - 12);
+    const r = LAYOUT.idea;
+    ctx.fillStyle = '#3a2a1c';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = '#ffd25a'; ctx.font = '900 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText("STONECUTTERS' BONSPIEL", r.x + 10, r.y + 17);
+    ctx.fillStyle = '#efe6cf'; ctx.font = '700 12px system-ui, sans-serif';
+    ctx.fillText('Every sweep polishes the ice', r.x + 10, r.y + 35);
+    ctx.fillText('for the rest of the end: plan your lanes.', r.x + 10, r.y + 51);
   }
 }
 

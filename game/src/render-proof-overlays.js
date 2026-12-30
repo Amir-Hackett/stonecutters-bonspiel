@@ -42,19 +42,23 @@ export function freeLabelSpot(g, cam, stones, x, y, w, h, avoidHouse, placed = [
   const [hx, hy] = toScreen(cam, SHEET.teeX, 0);
   const hr = 1.829 * cam.scale + 4;
   const v = LAYOUT.view;
-  const tries = [[16, 34], [16, -18], [-w - 16, 34], [-w - 16, -18], [-w / 2, 56], [-w / 2, -40], [24, 80], [-w - 24, 80], [24, -64], [-w - 24, -64]];
+  const tries = [[16, 34], [16, -18], [-w - 16, 34], [-w - 16, -18], [-w / 2, 56], [-w / 2, -40], [24, 80], [-w - 24, 80], [24, -64], [-w - 24, -64],
+    [-w - 60, 70], [-w - 60, -50], [-w / 2, 130], [-w - 110, 110], [60, 120], [-w / 2, -110]];
   for (const [dx, dy] of tries) {
     const lx = x + dx; const ly = y + dy;
     const top = ly - h + 2;
-    if (lx < v.x + 4 || lx + w > v.x + v.w - 4 || top < v.y + 4 || ly + 8 > v.y + v.h) continue;
-    if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, r); })) continue;
+    if (lx < v.x + 8 || lx + w > v.x + v.w - 8 || top < v.y + LAYOUT.ledge + 8 || ly + 16 > v.y + v.h) continue;
+    if (stones.some((s) => { const [sx, sy] = toScreen(cam, s.x, s.y); return s.inPlay && rectHitsCircle(lx, top, w, h + 8, sx, sy, s.rad ? s.rad * cam.scale : r); })) continue;
     if (avoidHouse && rectHitsCircle(lx, top, w, h + 8, hx, hy, hr)) continue;
     if (placed.some((p) => lx < p.x + p.w + 4 && lx + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 12 > p.y)) continue;
     placed.push({ x: lx, y: top, w, h: h + 8 });
     return [lx, ly];
   }
-  placed.push({ x: x + tries[0][0], y: y + tries[0][1] - h, w, h: h + 8 });
-  return [x + tries[0][0], y + tries[0][1]];
+  // Nothing fitted: take the first spot, pulled inside the frame
+  const fx = Math.max(v.x + 8, Math.min(v.x + v.w - w - 8, x + tries[0][0]));
+  const fy = Math.max(v.y + LAYOUT.ledge + h + 8, Math.min(v.y + v.h - 16, y + tries[0][1]));
+  placed.push({ x: fx, y: fy - h, w, h: h + 8 });
+  return [fx, fy];
 }
 
 /** Before release: the called line from the hack to where the stone should stop. */
@@ -70,13 +74,13 @@ export function drawCalledLine(g, cam, predicted, team) {
  * line it is on now solid, and a tag with the sweep's effect in metres.
  */
 export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta, stones = []) {
-  polyline(g, cam, unswept.path, 'rgba(40,40,60,0.75)', 2.5, [8, 7]);
-  polyline(g, cam, nowLine.path, 'rgba(0,150,230,0.95)', 3.5);
+  polyline(g, cam, unswept.path, 'rgba(20,30,60,0.85)', 3, [9, 7]);
+  polyline(g, cam, nowLine.path, '#0a7fd0', 4);
   const [ux, uy] = toScreen(cam, unswept.x, unswept.y);
   const [nx, ny] = toScreen(cam, nowLine.x, nowLine.y);
-  g.fillStyle = 'rgba(40,40,60,0.85)';
-  g.beginPath(); g.arc(ux, uy, 6, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#0096e6';
+  g.fillStyle = 'rgba(20,30,60,0.9)';
+  g.beginPath(); g.arc(ux, uy, 7, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#0a7fd0';
   g.beginPath(); g.arc(nx, ny, 7, 0, Math.PI * 2); g.fill();
   if (delta && delta.farther > 0.05) {
     const top = toScreen(cam, 0, -SHEET.halfWidth)[1];
@@ -88,31 +92,62 @@ export function drawSweptAgainstUnswept(g, cam, unswept, nowLine, delta, stones 
     g.font = '800 14px system-ui, sans-serif';
     const w2 = g.measureText('unswept line stops here').width + 14;
     const [lx, ly] = freeLabelSpot(g, cam, stones, ux, uy, w2, 14, false);
+    // A leader from the label to the point, when the label had to stand off
+    const ex = Math.max(lx, Math.min(lx + w2, ux)); const ey = Math.max(ly - 13, Math.min(ly + 9, uy));
+    if (Math.hypot(ex - ux, ey - uy) > 14) {
+      g.strokeStyle = 'rgba(20,30,60,0.85)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(ux, uy); g.lineTo(ex, ey); g.stroke();
+    }
     tag(g, lx, ly, 'unswept line stops here', 'rgba(40,40,60,0.9)', '#fff', 14);
   }
 }
 
-/** A contact flash where two stones met. */
+/** Where two stones met: a burst of ice chips and frost thrown out across the contact. */
 export function drawContactFlash(g, cam, hit, age) {
   const [x, y] = toScreen(cam, hit.x, hit.y);
-  const r = (0.1 + age * 0.9) * cam.scale;
-  g.strokeStyle = `rgba(255,240,180,${Math.max(0, 1 - age * 1.6)})`;
-  g.lineWidth = 4;
-  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke();
+  const fade = Math.max(0, 1 - age * 1.4);
+  if (fade <= 0) return;
+  const s = cam.scale;
+  const reach = (0.3 + age * 1.6) * s;
+  // A frost cloud at the contact
+  const puff = g.createRadialGradient(x, y, 1, x, y, reach * 0.9);
+  puff.addColorStop(0, `rgba(255,255,255,${0.9 * fade})`);
+  puff.addColorStop(0.5, `rgba(220,240,255,${0.45 * fade})`);
+  puff.addColorStop(1, 'rgba(220,240,255,0)');
+  g.fillStyle = puff;
+  g.beginPath(); g.arc(x, y, reach * 0.9, 0, Math.PI * 2); g.fill();
+  // Chips flying out, most of them across the line of the hit
+  let h = 2166136261;
+  for (let i = 0; i < 34; i++) {
+    h = (h * 16777619 + i * 977) >>> 0;
+    const a = (h % 6283) / 1000;
+    const d = reach * (0.35 + ((h >>> 11) % 650) / 1000);
+    const len = (0.03 + ((h >>> 5) % 60) / 1000) * s;
+    const cx = x + Math.cos(a) * d; const cy = y + Math.sin(a) * d;
+    g.strokeStyle = i % 3 ? `rgba(255,255,255,${fade})` : `rgba(150,210,245,${fade})`;
+    g.lineWidth = Math.max(2, 0.02 * s);
+    g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx - Math.cos(a) * len, cy - Math.sin(a) * len); g.lineTo(cx, cy); g.stroke();
   }
+  g.strokeStyle = `rgba(255,255,255,${0.8 * fade})`; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y, reach * 0.55, 0, Math.PI * 2); g.stroke();
 }
 
 /** Each stone in the house: a measuring line to the button and its distance; counting stones ringed. */
 export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allStones = []) {
   const [bx, by] = toScreen(cam, SHEET.teeX, 0);
-  const placed = [{ x: LAYOUT.view.x, y: LAYOUT.view.y, w: 480, h: 80 }]; // keep clear of the banner
+  const v = LAYOUT.view;
+  const placed = [{ x: v.x, y: v.y, w: LAYOUT.houseCam ? 900 : 480, h: 80 }]; // keep clear of the banner
+  // Label at most three stones: the counting ones, then the other side's best that stops the count
+  const labelled = new Set();
+  measured.forEach((m) => { if (countingIds.includes(m.stone.id) && labelled.size < 3) labelled.add(m.stone.id); });
+  const stopper = measured.find((m) => !countingIds.includes(m.stone.id));
+  if (labelAll && stopper && labelled.size < 3) labelled.add(stopper.stone.id);
+  const size = LAYOUT.houseCam ? 26 : 17;
   measured.forEach((m, i) => {
     const [x, y] = toScreen(cam, m.stone.x, m.stone.y);
     const counts = countingIds.includes(m.stone.id);
-    g.strokeStyle = counts ? TEAM_COLOURS[m.team].main : 'rgba(30,30,40,0.55)';
+    g.strokeStyle = counts ? TEAM_COLOURS[m.team].main : 'rgba(20,30,60,0.55)';
     g.lineWidth = counts ? 3 : 1.5;
     g.setLineDash(counts ? [] : [4, 4]);
     g.beginPath(); g.moveTo(bx, by); g.lineTo(x, y); g.stroke();
@@ -121,26 +156,48 @@ export function drawHouseMeasure(g, cam, measured, countingIds, labelAll, allSto
       g.lineWidth = 4;
       g.beginPath(); g.arc(x, y, STONE_RADIUS * cam.scale + 6, 0, Math.PI * 2); g.stroke();
     }
-    if (labelAll || counts) {
+    if (labelled.has(m.stone.id)) {
       // The label stands outside the twelve-foot on a leader line, clear of every stone.
       let dx = x - bx; let dy = y - by; let len = Math.hypot(dx, dy);
       if (len < 1) { dx = 1; dy = 0; len = 1; }
-      const out = (1.829 + 0.35) * cam.scale;
-      const text = `${counts ? `COUNTS #${i + 1} · ` : ''}${m.distance.toFixed(2)} m`;
-      g.font = '800 17px system-ui, sans-serif';
+      const text = `${counts ? `COUNTS #${i + 1} · ` : `BEST ${m.team === 0 ? 'RED' : 'GOLD'} · `}${m.distance.toFixed(2)} m`;
+      g.font = `800 ${size}px system-ui, sans-serif`;
       const w = g.measureText(text).width + 14;
-      const ax = bx + (dx / len) * out; const ay = by + (dy / len) * out;
-      const [lx, ly] = freeLabelSpot(g, cam, allStones, ax - (dx < 0 ? w : 0), ay + 6, w, 17, true, placed);
-      g.strokeStyle = counts ? TEAM_COLOURS[m.team].main : 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x + (dx / len) * (STONE_RADIUS * cam.scale + 6), y + (dy / len) * (STONE_RADIUS * cam.scale + 6)); g.lineTo(lx + w / 2, ly - 6); g.stroke();
-      tag(g, lx, ly, text, counts ? TEAM_COLOURS[m.team].main : 'rgba(255,255,255,0.9)', '#111', 17);
+      let lx; let ly;
+      if (LAYOUT.houseCam) {
+        // Beside the house, left or right, stacked so no two touch, always inside the frame
+        const right = dx >= 0;
+        lx = right ? bx + 1.829 * cam.scale + 18 : bx - 1.829 * cam.scale - 18 - w;
+        lx = Math.max(v.x + 10, Math.min(v.x + v.w - w - 10, lx));
+        ly = Math.max(v.y + 110, Math.min(v.y + v.h - 50, y + size / 2));
+        for (let k = 0; k < 12 && placed.some((p) => lx < p.x + p.w && lx + w > p.x && ly - size < p.y + p.h + 6 && ly + 12 > p.y); k++) ly += size + 18;
+        if (ly > v.y + v.h - 50) ly = v.y + 110;
+        placed.push({ x: lx, y: ly - size, w, h: size + 12 });
+      } else {
+        const out = (1.829 + 0.35) * cam.scale;
+        const ax = bx + (dx / len) * out; const ay = by + (dy / len) * out;
+        [lx, ly] = freeLabelSpot(g, cam, allStones, ax - (dx < 0 ? w : 0), ay + 6, w, size, true, placed);
+      }
+      g.strokeStyle = counts ? TEAM_COLOURS[m.team].main : 'rgba(20,30,60,0.8)'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(x + (dx / len) * (STONE_RADIUS * cam.scale + 6), y + (dy / len) * (STONE_RADIUS * cam.scale + 6)); g.lineTo(dx >= 0 ? lx : lx + w, ly - size / 2 + 4); g.stroke();
+      tag(g, lx, ly, text, counts ? TEAM_COLOURS[m.team].main : 'rgba(255,255,255,0.95)', '#111', size);
     }
   });
 }
 
 /** A banner across the top of the view for the moment: "LAST STONE", "TAKE-OUT", the end's result. */
-export function drawBanner(g, text, colour, sub) {
+export function drawBanner(g, text, colour, sub, caption) {
   const v = LAYOUT.view;
+  if (LAYOUT.houseCam && caption) {
+    // House cam: one caption, large, so it still reads when the picture is shown small
+    g.font = '900 46px system-ui, sans-serif';
+    const w = g.measureText(caption).width + 48;
+    g.fillStyle = 'rgba(15,12,10,0.86)';
+    g.beginPath(); g.roundRect(v.x + 18, v.y + 10, w, 66, 10); g.fill();
+    g.fillStyle = colour; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillText(caption, v.x + 42, v.y + 60);
+    return;
+  }
   g.font = '700 15px system-ui, sans-serif';
   const subW = sub ? g.measureText(sub).width : 0;
   g.font = '900 30px system-ui, sans-serif';

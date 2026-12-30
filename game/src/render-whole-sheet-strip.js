@@ -14,7 +14,7 @@ export function drawWholeSheetStrip(g, sheet, cam) {
   const Y = (y) => cy + y * s * k;
   g.fillStyle = '#5a3a22';
   g.fillRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
-  g.fillStyle = '#e6eef2';
+  g.fillStyle = '#d4e6f0';
   g.fillRect(r.x, r.y, r.w, r.h);
   for (const [rad, col] of [[HOUSE.r12, RING.r12], [HOUSE.r8, RING.r8], [HOUSE.r4, RING.r4]]) {
     for (const tx of [SHEET.nearTeeX, SHEET.teeX]) {

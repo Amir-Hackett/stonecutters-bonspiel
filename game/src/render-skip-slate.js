@@ -89,7 +89,13 @@ export function drawHouseSlate(g, rd) {
   drawSkipFace(g, r.x + 34, r.y + 36, 22, 1, rd.rivalMood, rd.rivalBeard);
   chalk(g, rd.rivalName, r.x + 66, r.y + 26, 16, '#fff6d8', 900);
   chalk(g, `Rival skip · ${rd.rivalStyle}`, r.x + 66, r.y + 44, 12, '#b9c4bd', 700);
-  chalk(g, rd.rivalPlan, r.x + 10, r.y + 70, 11, '#ffd25a', 700);
+  // The plan, wrapped onto a second line rather than run off the slate
+  g.font = '700 11px system-ui, sans-serif';
+  const words = rd.rivalPlan.split(' ');
+  let first = '';
+  while (words.length && g.measureText(`${first} ${words[0]}`).width < r.w - 20) first = `${first} ${words.shift()}`.trim();
+  chalk(g, first, r.x + 10, r.y + 66, 11, '#ffd25a', 700);
+  if (words.length) chalk(g, words.join(' '), r.x + 10, r.y + 80, 11, '#ffd25a', 700);
   chalk(g, 'HOUSE COUNT', r.x + 10, r.y + 92, 12, '#b9c4bd', 800);
   const list = rd.house.slice(0, 4);
   if (list.length === 0) chalk(g, 'Empty house: a blank end', r.x + 12, r.y + 114, 15, '#eef0e6', 800);
@@ -108,7 +114,7 @@ export function drawControlHint(g, text, sub) {
   const r = LAYOUT.hint;
   g.fillStyle = 'rgba(12,10,9,0.8)';
   g.fillRect(r.x, r.y, r.w, r.h);
-  let y = r.y + 24;
+  let y = r.y + 20;
   const wrap = (t, size, colour, weight) => {
     g.font = `${weight} ${size}px system-ui, sans-serif`;
     let line = '';
@@ -119,6 +125,6 @@ export function drawControlHint(g, text, sub) {
     }
     if (line) { chalk(g, line, r.x + 10, y, size, colour, weight); y += size + 9; }
   };
-  wrap(text, 16, '#fff6d8', 800);
-  if (sub) wrap(sub, 13, '#c9c0aa', 600);
+  wrap(text, 15, '#fff6d8', 800);
+  if (sub) wrap(sub, 12, '#c9c0aa', 600);
 }

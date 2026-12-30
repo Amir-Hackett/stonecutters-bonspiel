@@ -13,12 +13,14 @@ const PLAY_LAYOUT = {
   slateL: { x: SIDE_X + 10, y: 92, w: W - SIDE_X - 20, h: 160 },   // this shot: call, weight, sweep
   slateR: { x: SIDE_X + 10, y: 266, w: W - SIDE_X - 20, h: 196 },  // the rival and the house count
   strip: { x: SIDE_X + 10, y: 492, w: W - SIDE_X - 20, h: 40 },    // the whole sheet, hack to boards
-  hint: { x: SIDE_X + 6, y: 548, w: W - SIDE_X - 12, h: 166 },     // what to press now
+  hint: { x: SIDE_X + 6, y: 540, w: W - SIDE_X - 12, h: 112 },     // what to press now
+  idea: { x: SIDE_X + 6, y: 656, w: W - SIDE_X - 12, h: 58 },      // the game's one idea
+  ledge: 132,       // the quarry ledge and its crowd take the top of the view; the ice fills the rest
   houseCam: false,
 };
 
 /** House cam (H, and the replays): the whole frame under the scoreboard is the ice. */
-const HOUSE_CAM_LAYOUT = { ...PLAY_LAYOUT, view: { x: 0, y: 80, w: W, h: H - 80 }, houseCam: true };
+const HOUSE_CAM_LAYOUT = { ...PLAY_LAYOUT, view: { x: 0, y: 80, w: W, h: H - 80 }, ledge: 0, houseCam: true };
 
 export const LAYOUT = { ...PLAY_LAYOUT };
 
@@ -32,14 +34,20 @@ export function makeCamera(cx, scale) {
   return { cx, cy: 0, scale };
 }
 
+/** The screen y the camera centres on: the middle of the ice below the ledge. */
+function iceMidY() {
+  const v = LAYOUT.view;
+  return v.y + LAYOUT.ledge + (v.h - LAYOUT.ledge) / 2;
+}
+
 export function toScreen(cam, x, y) {
   const v = LAYOUT.view;
-  return [v.x + v.w / 2 + (x - cam.cx) * cam.scale, v.y + v.h / 2 + (y - cam.cy) * cam.scale];
+  return [v.x + v.w / 2 + (x - cam.cx) * cam.scale, iceMidY() + (y - cam.cy) * cam.scale];
 }
 
 export function toSheet(cam, px, py) {
   const v = LAYOUT.view;
-  return [cam.cx + (px - v.x - v.w / 2) / cam.scale, cam.cy + (py - v.y - v.h / 2) / cam.scale];
+  return [cam.cx + (px - v.x - v.w / 2) / cam.scale, cam.cy + (py - iceMidY()) / cam.scale];
 }
 
 /** Ease the camera toward a target (cx, scale). */

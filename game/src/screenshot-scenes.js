@@ -51,7 +51,7 @@ export function sceneFromUrl(params) {
     throwStone(g, PLAYER, { ...g.calledShot, speed: g.calledShot.speed - Number(params.get('light') || 0.1) });
     g.autoplay = false;
     while (g.phase === 'running' && g.thrown.x < Number(params.get('at') || 33.2)) runSteps(g, 1, g.thrown.x > Number(params.get('from') || 26));
-    g.camTarget = { cx: 34.2, scale: 112 };
+    g.camTarget = { cx: 34.0, scale: 106 };
   } else if (shot === 'takeout') {
     playToEnd(g, 2);
     // Find a Red take-out on the Gold stone that is shot: the hit that changes the count.
@@ -79,7 +79,7 @@ export function sceneFromUrl(params) {
     const h = g.hitsThisShot[0] || { x: SHEET.teeX, y: 0 };
     g.houseCam = true;
     g.camTarget = { cx: (h.x + SHEET.teeX) / 2 + 0.2, scale: 168, cy: Math.max(-0.3, Math.min(0.3, h.y * 0.5)) };
-    g.hitFlash = g.hitFlash.slice(0, 1).map((f) => ({ ...f, age: 0.12 }));
+    g.hitFlash = g.hitFlash.slice(0, 1).map((f) => ({ ...f, age: 0.2 }));
     // Where the stones will lie: run a copy to rest to name the shot stone after the hit.
     const rest = copySheet(g.match.sheet);
     rest.moving = true;
@@ -91,13 +91,14 @@ export function sceneFromUrl(params) {
       text: `${g.callLabel.toUpperCase()}`,
       colour: '#ff8a70',
       sub: `Called ${g.calledShot.speed.toFixed(2)} m/s · thrown ${g.thrownShot.speed.toFixed(2)} · shot stone ${name(before)} → ${name(after)}`,
+      caption: `${name(g.thrown).toUpperCase()} HITS ${name(before).toUpperCase()} · ${name(after).toUpperCase()} NOW SHOT`,
       t: 0,
     };
   } else if (shot === 'end') {
     playToEnd(g, 3);
     while (g.phase !== 'endScore') playOneStone(g);
     g.houseCam = true;
-    g.camTarget = { cx: SHEET.teeX + 0.1, scale: 168, cy: 0 };
+    g.camTarget = { cx: SHEET.teeX - 0.25, scale: 168, cy: -0.45 };
   }
   Object.assign(g.cam, { cx: g.camTarget.cx, cy: g.camTarget.cy || 0, scale: g.camTarget.scale });
   g.frozen = true;

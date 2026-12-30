@@ -7,7 +7,7 @@ import { drawFrame } from './draw-frame.js';
 import { attachDeliveryControls } from './delivery-controls.js';
 import { sceneFromUrl } from './screenshot-scenes.js';
 import { startSound, toggleMute, updateStoneSound, playContactClack, playCrowd, playTick } from './sound-effects.js';
-import { crowdReact } from './render-quarry-rink.js';
+import { crowdReact } from './render-quarry-ledge-and-crowd.js';
 import { stoneSpeed } from './stone-slide-and-curl.js';
 
 const canvas = document.getElementById('game');

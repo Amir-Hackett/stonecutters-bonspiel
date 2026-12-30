@@ -20,9 +20,9 @@ export const PLAYER_SKIP = { name: 'Your skip', style: 'Balanced', hitBonus: 0, 
 const SLIDE_SECONDS = 1.1;   // the delivery marker crosses the whole bar in this time
 const SLIDE_SPAN = 0.5;      // the bar spans the called weight ± 0.25 m/s
 const TIME_SCALE = 2.2;      // the stone runs 2.2x real time; F runs it faster
-export const VIEW_SCALE = 112; // px per metre while aiming and running
+export const VIEW_SCALE = 106; // px per metre while aiming and running
 export const VIEW_CX = 34.2;   // the camera's rest point: far hog line to back line in view
-export const HOUSE_SCALE = 150; // px per metre when the camera settles on the house
+export const HOUSE_SCALE = 128; // px per metre when the camera settles on the house
 
 /** A new game. opts = { ends, rival (0..2), seed, playerHammer }. */
 export function createGame(opts) {
@@ -211,7 +211,7 @@ export function nextStone(g) {
     const r = g.endResult;
     g.banner = r.blank
       ? { text: 'BLANK END', colour: '#efe6cf', sub: `No stone in the house: the hammer stays`, t: 0 }
-      : { text: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points}`, colour: r.team === PLAYER ? '#ff8a70' : '#ffe28a', sub: `${r.points} stone${r.points > 1 ? 's' : ''} closer than the other side's best · hammer to ${r.team === PLAYER ? 'Gold' : 'Red'}`, t: 0 };
+      : { text: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points}`, colour: r.team === PLAYER ? '#ff8a70' : '#ffe28a', sub: `${r.points} stone${r.points > 1 ? 's' : ''} closer than the other side's best · hammer to ${r.team === PLAYER ? 'Gold' : 'Red'}`, caption: `${r.team === PLAYER ? 'RED' : 'GOLD'} SCORES ${r.points} · HAMMER TO ${r.team === PLAYER ? 'GOLD' : 'RED'}`, t: 0 };
     g.events.push({ type: 'endScored', result: r });
   } else {
     startTurn(g);
